@@ -1,0 +1,47 @@
+// What the reporter sees in the panel on their portal request. Pure, so it's unit-tested
+// and shared by the resolver. Customers get the verdict in plain language and advice;
+// never the evidence, the links or how the model was used.
+
+import type { Campaign } from "./core/campaign";
+import type { Verdict } from "./core/index";
+import type { TriageRecord } from "./writeback";
+
+export interface PortalView {
+  appearance: "information" | "warning" | "error" | "success";
+  title: string;
+  lines: string[];
+  /** True until the report has been triaged. */
+  pending: boolean;
+  /** Other people who reported the same email (0 when none or unknown). */
+  othersReported: number;
+}
+
+const VIEW: Record<Verdict, Omit<PortalView, "othersReported" | "pending">> = {
+  phishing: {
+    appearance: "error",
+    title: "This email is very likely phishing",
+    lines: [
+      "Delete it, and don't click its links, open its attachments or reply.",
+      "If you already clicked, entered your password or opened an attachment, add a comment below right away.",
+    ],
+  },
+  suspicious: {
+    appearance: "warning",
+    title: "This email has warning signs",
+    lines: ["Someone from the help desk will review it. Until then, don't click its links, open its attachments or reply."],
+  },
+  safe: {
+    appearance: "success",
+    title: "No signs of phishing found",
+    lines: ["The help desk will confirm. If you're still unsure, don't act on the email yet: add a comment below."],
+  },
+};
+
+export function portalView(record: TriageRecord | null, campaign: Campaign | null): PortalView {
+  if (!record) {
+    return { appearance: "information", title: "Checking your report", lines: ["This usually takes under a minute. Until then, don't click anything in the email."], othersReported: 0, pending: true };
+  }
+  const others = campaign ? Math.max(0, campaign.members.length - 1) : 0;
+  const view = VIEW[record.verdict];
+  return { ...view, lines: [...view.lines], othersReported: others, pending: false };
+}

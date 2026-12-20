@@ -1,0 +1,59 @@
+// TriageStore on Forge KVS. The claim uses FAIL_IF_EXISTS, so two deliveries of the same
+// event can't both process an issue.
+
+import { createHash } from "node:crypto";
+import kvs from "@forge/kvs";
+import { joinCampaign } from "./core/campaign";
+import type { Campaign, CampaignKv } from "./core/campaign";
+import type { CampaignStore, TriageRecord, TriageStore } from "./writeback";
+
+const claimKey = (k: string) => `claim:${k}`;
+const recordKey = (k: string) => `triage:${k}`;
+
+/** The exact code for a FAIL_IF_EXISTS conflict isn't documented: accept 409 or an "exists"/"conflict" code. */
+export function isKeyExists(e: unknown): boolean {
+  const err = e as { code?: string; message?: string; responseDetails?: { status?: number } };
+  return err?.responseDetails?.status === 409 || /exist|conflict/i.test(err?.code ?? "") || /already exists/i.test(err?.message ?? "");
+}
+
+export const forgeStore: TriageStore = {
+  async claim(issueKey) {
+    try {
+      await kvs.set(claimKey(issueKey), { at: new Date().toISOString() }, { keyPolicy: "FAIL_IF_EXISTS", ttl: { value: 30, unit: "DAYS" } });
+      return true;
+    } catch (e) {
+      if (isKeyExists(e)) return false;
+      throw e; // any other storage failure: let the queue retry
+    }
+  },
+  async release(issueKey) {
+    await kvs.delete(claimKey(issueKey));
+  },
+  async save(record: TriageRecord) {
+    await kvs.set(recordKey(record.issueKey), record);
+  },
+};
+
+/** A campaign stays open 30 days after its latest report; every write renews it. */
+const CAMPAIGN_TTL = { value: 30, unit: "DAYS" } as const;
+
+const campaignKv: CampaignKv = {
+  get: async <T>(key: string) => (await kvs.get(key)) as T | undefined,
+  set: async (key, value) => {
+    await kvs.set(key, value as never, { ttl: CAMPAIGN_TTL });
+  },
+};
+
+/** KVS keys allow a limited character set, so campaign keys (addresses, URLs) are hashed. */
+const hashKey = (k: string) => createHash("sha256").update(k).digest("hex").slice(0, 32);
+
+export const forgeCampaigns: CampaignStore = {
+  join: (issueKey, keys, now, verdict) => joinCampaign(campaignKv, hashKey, issueKey, keys, now, verdict),
+};
+
+/** For the portal panel: a report's stored verdict and its campaign. */
+export async function readTriage(issueKey: string): Promise<{ record: TriageRecord | null; campaign: Campaign | null }> {
+  const record = ((await kvs.get(recordKey(issueKey))) as TriageRecord | undefined) ?? null;
+  const campaign = record?.campaignId ? (((await kvs.get(`campaign:${record.campaignId}`)) as Campaign | undefined) ?? null) : null;
+  return { record, campaign };
+}

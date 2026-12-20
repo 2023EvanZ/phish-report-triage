@@ -1,0 +1,172 @@
+// What the Rovo agent and the MCP tools can tell an analyst: recent campaigns, one
+// campaign, one report's triage. Pure, with storage and Jira permissions injected, so it
+// is tested without Forge. Every answer is filtered to tickets the asking user can open
+// in Jira (the app itself can read everything, so it must not answer for them blindly).
+// Indicators are defanged: these answers get pasted into chats and other tools.
+
+import type { Campaign } from "./core/campaign";
+import { REASON_TEXT } from "./core/index";
+import type { ReportReason, Verdict } from "./core/index";
+import { defang } from "./present";
+import type { TriageRecord } from "./writeback";
+
+/** Returns the subset of issue keys the asking user may browse. */
+export type AccessCheck = (issueKeys: string[]) => Promise<Set<string>>;
+
+export interface InsightsSource {
+  listCampaigns(): Promise<Campaign[]>;
+  getRecord(issueKey: string): Promise<TriageRecord | null>;
+  getCampaign(id: string): Promise<Campaign | null>;
+}
+
+export interface Indicators {
+  senders: string[];
+  senderDomains: string[];
+  linkSites: string[];
+  shortLinks: string[];
+  subjects: string[];
+}
+
+const defangHost = (d: string) => d.replace(/\./g, "[.]");
+const defangAddress = (a: string) => {
+  const at = a.lastIndexOf("@");
+  return at === -1 ? defangHost(a) : `${a.slice(0, at)}@${defangHost(a.slice(at + 1))}`;
+};
+
+export function indicators(keys: string[]): Indicators {
+  const out: Indicators = { senders: [], senderDomains: [], linkSites: [], shortLinks: [], subjects: [] };
+  for (const k of keys) {
+    const i = k.indexOf(":");
+    const kind = k.slice(0, i);
+    const v = k.slice(i + 1);
+    if (kind === "from") out.senders.push(defangAddress(v));
+    else if (kind === "domain") out.senderDomains.push(defangHost(v));
+    else if (kind === "site") out.linkSites.push(defangHost(v));
+    else if (kind === "url") out.shortLinks.push(defang(`https://${v}`));
+    else if (kind === "subject") out.subjects.push(v);
+  }
+  return out;
+}
+
+export interface CampaignSummary {
+  /** The ticket to work it on: the first report, or the earliest one the user can open. */
+  ticket: string;
+  verdict: Verdict | "unknown";
+  reports: number;
+  /** Tickets in the campaign the asking user can open. */
+  tickets: string[];
+  firstSeen: string;
+  lastSeen: string;
+  indicators: Indicators;
+}
+
+function summarize(c: Campaign, visible: Set<string>): CampaignSummary | null {
+  const tickets = c.members.filter((m) => visible.has(m));
+  if (!tickets.length) return null;
+  return {
+    ticket: visible.has(c.primaryKey) ? c.primaryKey : tickets[0],
+    verdict: c.verdict ?? "unknown",
+    reports: c.members.length,
+    tickets,
+    firstSeen: c.firstSeen,
+    lastSeen: c.lastSeen,
+    indicators: indicators(c.keys),
+  };
+}
+
+export const MAX_DAYS = 30;
+export const MAX_CAMPAIGNS = 20;
+
+export function clampDays(raw: unknown, fallback = 7): number {
+  const n = typeof raw === "string" ? Number.parseInt(raw, 10) : typeof raw === "number" ? Math.trunc(raw) : Number.NaN;
+  return Number.isFinite(n) && n >= 1 ? Math.min(n, MAX_DAYS) : fallback;
+}
+
+export interface CampaignList {
+  days: number;
+  since: string;
+  campaigns: CampaignSummary[];
+  totalReports: number;
+  note?: string;
+}
+
+/** Campaigns with a report in the last `days` days, biggest first. */
+export async function recentCampaigns(src: InsightsSource, canSee: AccessCheck, opts: { days?: unknown; now: Date }): Promise<CampaignList> {
+  const days = clampDays(opts.days);
+  const since = new Date(opts.now.getTime() - days * 86_400_000).toISOString();
+  const recent = (await src.listCampaigns()).filter((c) => c.lastSeen >= since);
+  const visible = await canSee([...new Set(recent.flatMap((c) => c.members))]);
+  const campaigns = recent
+    .map((c) => summarize(c, visible))
+    .filter((c): c is CampaignSummary => c !== null)
+    .sort((a, b) => b.reports - a.reports || b.lastSeen.localeCompare(a.lastSeen));
+  const shown = campaigns.slice(0, MAX_CAMPAIGNS);
+  return {
+    days,
+    since,
+    campaigns: shown,
+    totalReports: shown.reduce((n, c) => n + c.reports, 0),
+    ...(campaigns.length > shown.length ? { note: `Showing the ${MAX_CAMPAIGNS} largest of ${campaigns.length} campaigns.` } : {}),
+  };
+}
+
+const KEY_RE = /^[A-Z][A-Z0-9_]+-\d+$/;
+
+export function normalizeIssueKey(raw: unknown): string | null {
+  if (typeof raw !== "string") return null;
+  const k = raw.trim().toUpperCase();
+  return KEY_RE.test(k) ? k : null;
+}
+
+export type Lookup<T> = { found: true; value: T } | { found: false; message: string };
+
+const NOT_FOUND = (key: string): Lookup<never> => ({ found: false, message: `No triage found for ${key}, or you don't have access to it.` });
+
+/** The campaign a ticket belongs to (any of its reports works). */
+export async function campaignFor(src: InsightsSource, canSee: AccessCheck, rawKey: unknown): Promise<Lookup<CampaignSummary>> {
+  const key = normalizeIssueKey(rawKey);
+  if (!key) return { found: false, message: "Give a Jira issue key, like SEC-12." };
+  if (!(await canSee([key])).has(key)) return NOT_FOUND(key); // same answer as "doesn't exist": no probing
+  const record = await src.getRecord(key);
+  const campaign = record?.campaignId ? await src.getCampaign(record.campaignId) : null;
+  if (!campaign) return { found: false, message: `${key} isn't part of a campaign: no other report matched it.` };
+  const visible = await canSee(campaign.members);
+  const summary = summarize(campaign, visible);
+  return summary ? { found: true, value: summary } : NOT_FOUND(key);
+}
+
+export interface ReportTriage {
+  ticket: string;
+  verdict: Verdict;
+  confidence: number;
+  reasons: string[];
+  checkedBy: "rules" | "rules and model";
+  triagedAt: string;
+  campaign: { ticket: string; reports: number } | null;
+}
+
+/** One report's verdict and reasons. */
+export async function reportTriage(src: InsightsSource, canSee: AccessCheck, rawKey: unknown): Promise<Lookup<ReportTriage>> {
+  const key = normalizeIssueKey(rawKey);
+  if (!key) return { found: false, message: "Give a Jira issue key, like SEC-12, or ask from the ticket itself." };
+  if (!(await canSee([key])).has(key)) return NOT_FOUND(key);
+  const record = await src.getRecord(key);
+  if (!record) return NOT_FOUND(key);
+  const campaign = record.campaignId ? await src.getCampaign(record.campaignId) : null;
+  const primaryVisible = campaign ? (await canSee([campaign.primaryKey])).has(campaign.primaryKey) : false;
+  return {
+    found: true,
+    value: {
+      ticket: key,
+      verdict: record.verdict,
+      confidence: record.confidence,
+      reasons: record.reasons.map((r) => REASON_TEXT[r as ReportReason] ?? r),
+      checkedBy: record.modelUsed ? "rules and model" : "rules",
+      triagedAt: record.at,
+      campaign:
+        campaign && campaign.members.length > 1
+          ? { ticket: primaryVisible ? campaign.primaryKey : key, reports: campaign.members.length }
+          : null,
+    },
+  };
+}

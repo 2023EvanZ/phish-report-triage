@@ -1,0 +1,121 @@
+modules:
+  trigger:
+    - key: report-created
+      function: on-report-created
+      events:
+        - avi:jira:created:issue
+      filter:
+        ignoreSelf: true
+        onError: RECEIVE_AND_LOG
+  jiraServiceManagement:portalRequestDetail:
+    - key: phish-check-panel
+      title: Phish check
+      resource: portal-panel
+      render: native
+      resolver:
+        function: portal-resolver
+      unlicensedAccess:
+        - customer
+      # Only on phishing-report request types (same names as REPORT_TYPE_RE in writeback.ts),
+      # so other requests in the help desk don't show an empty "Phish check" heading.
+      displayConditions:
+        jiraExpression: "customerRequest != null && ['phish', 'suspicious email', 'suspicious e-mail', 'suspicious message', 'suspicious link', 'report an email', 'report a email', 'report email', 'report spam', 'spam'].some(s => customerRequest.requestType.name.toLowerCase().includes(s))"
+  rovo:agent:
+    - key: phish-triage-analyst
+      name: Phish Triage Analyst
+      description: Answers questions about reported phishing emails, their verdicts and the campaigns they belong to.
+      prompt: resource:agent-prompt;agent-prompt.txt
+      conversationStarters:
+        - What phishing campaigns hit us this week?
+        - Summarize the biggest campaign of the last 30 days
+        - What did the automatic check find on this ticket?
+      actions:
+        - list-campaigns
+        - get-campaign
+        - get-report-triage
+  rovo:mcp:
+    - key: phish-triage-mcp
+      name: Phish Report Triage
+      tools:
+        - list-campaigns
+        - get-campaign
+        - get-report-triage
+  action:
+    - key: list-campaigns
+      name: List phishing campaigns
+      function: list-campaigns-fn
+      actionVerb: GET
+      description: |
+        List recent phishing campaigns (reported emails sharing a sender, link site or subject), biggest
+        first, with ticket, verdict, report count, dates and defanged indicators.
+      inputs:
+        days:
+          title: Days
+          type: integer
+          required: false
+          description: How many days back to look, 1 to 30. Defaults to 7.
+    - key: get-campaign
+      name: Get a phishing campaign
+      function: get-campaign-fn
+      actionVerb: GET
+      description: |
+        Get the campaign a reported-phishing ticket belongs to: matching reports, verdict, dates and
+        defanged indicators. Uses the ticket being viewed if no key is given.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: false
+          description: Any ticket in the campaign, e.g. SEC-12.
+    - key: get-report-triage
+      name: Get a report's triage
+      function: get-report-triage-fn
+      actionVerb: GET
+      description: |
+        Get the automatic phishing check for one reported email: verdict, confidence, reasons and campaign.
+        Uses the ticket being viewed if no key is given.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: false
+          description: The ticket of the reported email, e.g. SEC-12.
+  consumer:
+    - key: triage-consumer
+      queue: triage-queue
+      function: triage
+  function:
+    - key: on-report-created
+      handler: index.onReportCreated
+    - key: triage
+      handler: index.triage
+      timeoutSeconds: 120
+    - key: portal-resolver
+      handler: index.portalHandler
+    - key: list-campaigns-fn
+      handler: index.listCampaignsAction
+    - key: get-campaign-fn
+      handler: index.getCampaignAction
+    - key: get-report-triage-fn
+      handler: index.getReportTriageAction
+resources:
+  - key: portal-panel
+    path: src/frontend/portal.tsx
+  - key: agent-prompt
+    path: prompts
+app:
+  id: ari:cloud:ecosystem::app/bbf70d86-1695-4a38-b754-2d459f5c7089
+  rovo:
+    tag: phish
+    description: Phishing report verdicts and campaigns from Jira Service Management
+    keywords:
+      - phishing
+      - triage
+      - security
+  runtime:
+    name: nodejs22.x
+permissions:
+  scopes:
+    - read:jira-work
+    - write:jira-work
+    - storage:app

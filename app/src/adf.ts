@@ -1,0 +1,46 @@
+// Jira returns rich-text fields as Atlassian Document Format (ADF). The triage core reads
+// plain text, so this flattens ADF and writes links as Markdown "[text](href)", which the
+// core's link extractor reads exactly, keeping the visible text next to the real target.
+
+interface AdfNode {
+  type: string;
+  text?: string;
+  attrs?: Record<string, unknown>;
+  marks?: { type: string; attrs?: Record<string, unknown> }[];
+  content?: AdfNode[];
+}
+
+const BLOCKS = new Set(["paragraph", "heading", "blockquote", "listItem", "codeBlock", "tableRow", "panel", "rule"]);
+
+function walk(node: AdfNode, out: string[]): void {
+  if (node.type === "text" && typeof node.text === "string") {
+    const link = node.marks?.find((m) => m.type === "link");
+    const href = typeof link?.attrs?.href === "string" ? link.attrs.href : null;
+    out.push(href && href !== node.text ? `[${node.text.replace(/[[\]]/g, "")}](${href})` : node.text);
+    return;
+  }
+  if (node.type === "hardBreak") {
+    out.push("\n");
+    return;
+  }
+  if (node.type === "inlineCard" || node.type === "blockCard" || node.type === "embedCard") {
+    const url = node.attrs?.url;
+    if (typeof url === "string") out.push(` ${url} `);
+    return;
+  }
+  if (node.type === "mention" && typeof node.attrs?.text === "string") {
+    out.push(node.attrs.text);
+    return;
+  }
+  for (const child of node.content ?? []) walk(child, out);
+  if (BLOCKS.has(node.type)) out.push("\n");
+}
+
+/** Plain text from an ADF document, a plain string (older APIs), or nothing. */
+export function adfToText(doc: unknown): string {
+  if (typeof doc === "string") return doc;
+  if (!doc || typeof doc !== "object") return "";
+  const out: string[] = [];
+  walk(doc as AdfNode, out);
+  return out.join("").replace(/\n{3,}/g, "\n\n").trim();
+}

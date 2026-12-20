@@ -1,0 +1,94 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import type { Campaign } from "../src/core/campaign.ts";
+import { campaignFor, clampDays, indicators, normalizeIssueKey, recentCampaigns, reportTriage, type InsightsSource } from "../src/insights.ts";
+import type { TriageRecord } from "../src/writeback.ts";
+
+const NOW = new Date("2026-12-13T12:00:00Z");
+const daysAgo = (d: number) => new Date(NOW.getTime() - d * 86_400_000).toISOString();
+
+const camp = (id: string, members: string[], lastDaysAgo: number, keys: string[] = [], verdict: Campaign["verdict"] = "phishing"): Campaign => ({
+  id, primaryKey: id, members, keys, firstSeen: daysAgo(lastDaysAgo + 1), lastSeen: daysAgo(lastDaysAgo), verdict,
+});
+
+const CAMPAIGNS = [
+  camp("SEC-1", ["SEC-1", "SEC-4", "SEC-7"], 1, ["from:alerts@micros0ft-365-support.com", "site:micros0ft-365-support.com", "url:bit.ly/3xYz", "subject:action required your mailbox password expires today"]),
+  camp("SEC-2", ["SEC-2"], 2, ["from:ceo.private@gmail.com"], "suspicious"),
+  camp("SEC-3", ["SEC-3", "SEC-5"], 12, ["domain:old-campaign.example"]),
+  camp("HR-1", ["HR-1", "HR-2"], 1, ["domain:payroll-update.example"]),
+];
+
+const record = (issueKey: string, campaignId?: string): TriageRecord => ({
+  issueKey, verdict: "phishing", confidence: 0.9, score: 14, reasons: ["auth-fail", "link-text-mismatch"], escalated: false, modelUsed: false,
+  ...(campaignId ? { campaignId } : {}), at: daysAgo(1),
+});
+
+const RECORDS: Record<string, TriageRecord> = { "SEC-4": record("SEC-4", "SEC-1"), "SEC-9": record("SEC-9"), "HR-2": record("HR-2", "HR-1") };
+
+const src: InsightsSource = {
+  listCampaigns: async () => CAMPAIGNS,
+  getRecord: async (k) => RECORDS[k] ?? null,
+  getCampaign: async (id) => CAMPAIGNS.find((c) => c.id === id) ?? null,
+};
+
+// The asking user is an agent on the SEC project only.
+const secAgent = async (keys: string[]) => new Set(keys.filter((k) => k.startsWith("SEC-")));
+
+test("indicators are defanged and grouped by kind", () => {
+  assert.deepEqual(indicators(CAMPAIGNS[0].keys), {
+    senders: ["alerts@micros0ft-365-support[.]com"],
+    senderDomains: [],
+    linkSites: ["micros0ft-365-support[.]com"],
+    shortLinks: ["hxxps://bit[.]ly/3xYz"],
+    subjects: ["action required your mailbox password expires today"],
+  });
+});
+
+test("recent campaigns: inside the window, biggest first, only what the user can open", async () => {
+  const out = await recentCampaigns(src, secAgent, { now: NOW });
+  assert.equal(out.days, 7);
+  assert.deepEqual(out.campaigns.map((c) => c.ticket), ["SEC-1", "SEC-2"]); // SEC-3 too old, HR-1 not visible
+  assert.equal(out.totalReports, 4);
+  assert.doesNotMatch(JSON.stringify(out), /https?:\/\/|micros0ft-365-support\.com/);
+  const month = await recentCampaigns(src, secAgent, { now: NOW, days: "30" });
+  assert.deepEqual(month.campaigns.map((c) => c.ticket), ["SEC-1", "SEC-3", "SEC-2"]);
+});
+
+test("days are clamped to 1-30 with a default of 7", () => {
+  assert.equal(clampDays(undefined), 7);
+  assert.equal(clampDays(0), 7);
+  assert.equal(clampDays(400), 30);
+  assert.equal(clampDays("14"), 14);
+});
+
+test("issue keys are validated before any lookup", () => {
+  assert.equal(normalizeIssueKey(" sec-12 "), "SEC-12");
+  assert.equal(normalizeIssueKey("SEC-12 OR project = HR"), null);
+  assert.equal(normalizeIssueKey(42), null);
+});
+
+test("campaign lookup from any member ticket", async () => {
+  const out = await campaignFor(src, secAgent, "sec-4");
+  assert.ok(out.found);
+  assert.equal(out.value.ticket, "SEC-1");
+  assert.deepEqual(out.value.tickets, ["SEC-1", "SEC-4", "SEC-7"]);
+  const lone = await campaignFor(src, secAgent, "SEC-9");
+  assert.equal(lone.found, false);
+});
+
+test("a ticket the user can't open looks exactly like one that doesn't exist", async () => {
+  const hidden = await reportTriage(src, secAgent, "HR-2");
+  const missing = await reportTriage(src, secAgent, "SEC-404");
+  assert.equal(hidden.found, false);
+  assert.equal(missing.found, false);
+  assert.equal(!hidden.found && hidden.message.replace("HR-2", "X"), !missing.found && missing.message.replace("SEC-404", "X"));
+  assert.equal((await campaignFor(src, secAgent, "HR-2")).found, false);
+});
+
+test("report triage gives readable reasons and the campaign", async () => {
+  const out = await reportTriage(src, secAgent, "SEC-4");
+  assert.ok(out.found);
+  assert.equal(out.value.checkedBy, "rules");
+  assert.ok(out.value.reasons.every((r) => r.includes(" ")), "reason codes are turned into sentences");
+  assert.deepEqual(out.value.campaign, { ticket: "SEC-1", reports: 3 });
+});
