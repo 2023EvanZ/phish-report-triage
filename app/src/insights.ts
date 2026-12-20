@@ -52,22 +52,37 @@ export interface CampaignSummary {
   /** The ticket to work it on: the first report, or the earliest one the user can open. */
   ticket: string;
   verdict: Verdict | "unknown";
+  /** Reports the asking user can see (all of them when `complete`). */
   reports: number;
   /** Tickets in the campaign the asking user can open. */
   tickets: string[];
-  firstSeen: string;
-  lastSeen: string;
-  indicators: Indicators;
+  /**
+   * False when some reports are on tickets the user can't open. Then nothing derived from
+   * the whole campaign (indicators, severity, dates, total) is shown: a hidden ticket's
+   * sender or subject must not leak through the group it belongs to.
+   */
+  complete: boolean;
+  firstSeen?: string;
+  lastSeen?: string;
+  indicators?: Indicators;
+  note?: string;
 }
+
+export const PARTIAL_NOTE = "Some reports in this campaign are on tickets you can't open, so its shared indicators, dates and severity are hidden.";
 
 function summarize(c: Campaign, visible: Set<string>): CampaignSummary | null {
   const tickets = c.members.filter((m) => visible.has(m));
   if (!tickets.length) return null;
+  const ticket = visible.has(c.primaryKey) ? c.primaryKey : tickets[0];
+  if (tickets.length < c.members.length) {
+    return { ticket, verdict: "unknown", reports: tickets.length, tickets, complete: false, note: PARTIAL_NOTE };
+  }
   return {
-    ticket: visible.has(c.primaryKey) ? c.primaryKey : tickets[0],
+    ticket,
     verdict: c.verdict ?? "unknown",
     reports: c.members.length,
     tickets,
+    complete: true,
     firstSeen: c.firstSeen,
     lastSeen: c.lastSeen,
     indicators: indicators(c.keys),
@@ -99,7 +114,7 @@ export async function recentCampaigns(src: InsightsSource, canSee: AccessCheck, 
   const campaigns = recent
     .map((c) => summarize(c, visible))
     .filter((c): c is CampaignSummary => c !== null)
-    .sort((a, b) => b.reports - a.reports || b.lastSeen.localeCompare(a.lastSeen));
+    .sort((a, b) => b.reports - a.reports || (b.lastSeen ?? "").localeCompare(a.lastSeen ?? ""));
   const shown = campaigns.slice(0, MAX_CAMPAIGNS);
   return {
     days,
@@ -142,7 +157,8 @@ export interface ReportTriage {
   reasons: string[];
   checkedBy: "rules" | "rules and model";
   triagedAt: string;
-  campaign: { ticket: string; reports: number } | null;
+  /** Counts only reports the user can open; `complete` says whether that is all of them. */
+  campaign: { ticket: string; reports: number; complete: boolean } | null;
 }
 
 /** One report's verdict and reasons. */
@@ -153,7 +169,8 @@ export async function reportTriage(src: InsightsSource, canSee: AccessCheck, raw
   const record = await src.getRecord(key);
   if (!record) return NOT_FOUND(key);
   const campaign = record.campaignId ? await src.getCampaign(record.campaignId) : null;
-  const primaryVisible = campaign ? (await canSee([campaign.primaryKey])).has(campaign.primaryKey) : false;
+  const visible = campaign ? await canSee(campaign.members) : new Set<string>();
+  const seen = campaign ? campaign.members.filter((m) => visible.has(m)) : [];
   return {
     found: true,
     value: {
@@ -165,7 +182,7 @@ export async function reportTriage(src: InsightsSource, canSee: AccessCheck, raw
       triagedAt: record.at,
       campaign:
         campaign && campaign.members.length > 1
-          ? { ticket: primaryVisible ? campaign.primaryKey : key, reports: campaign.members.length }
+          ? { ticket: visible.has(campaign.primaryKey) ? campaign.primaryKey : key, reports: seen.length, complete: seen.length === campaign.members.length }
           : null,
     },
   };

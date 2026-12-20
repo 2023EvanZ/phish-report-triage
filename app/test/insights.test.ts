@@ -90,5 +90,48 @@ test("report triage gives readable reasons and the campaign", async () => {
   assert.ok(out.found);
   assert.equal(out.value.checkedBy, "rules");
   assert.ok(out.value.reasons.every((r) => r.includes(" ")), "reason codes are turned into sentences");
-  assert.deepEqual(out.value.campaign, { ticket: "SEC-1", reports: 3 });
+  assert.deepEqual(out.value.campaign, { ticket: "SEC-1", reports: 3, complete: true });
+});
+
+// A campaign that spans a project the user can't open: SEC-50 (visible) and HR-50 (hidden).
+const MIXED = camp("HR-50", ["HR-50", "SEC-50"], 1, ["from:hidden-sender@secret-lure.example", "subject:hr only payroll lure"]);
+const mixedSrc: InsightsSource = {
+  listCampaigns: async () => [MIXED],
+  getRecord: async (k) => (k === "SEC-50" ? record("SEC-50", "HR-50") : null),
+  getCampaign: async () => MIXED,
+};
+
+test("a campaign that includes hidden tickets leaks none of their indicators, dates, severity or total", async () => {
+  const list = await recentCampaigns(mixedSrc, secAgent, { now: NOW });
+  const one = await campaignFor(mixedSrc, secAgent, "SEC-50");
+  const tri = await reportTriage(mixedSrc, secAgent, "SEC-50");
+  for (const out of [list, one, tri]) {
+    const json = JSON.stringify(out);
+    assert.doesNotMatch(json, /secret-lure|hidden-sender|payroll|HR-50/, json);
+  }
+  const c = list.campaigns[0];
+  assert.equal(c.complete, false);
+  assert.equal(c.reports, 1);
+  assert.equal(c.verdict, "unknown");
+  assert.equal(c.indicators, undefined);
+  assert.equal(c.firstSeen, undefined);
+  assert.ok(c.note);
+  assert.ok(tri.found);
+  assert.deepEqual(tri.value.campaign, { ticket: "SEC-50", reports: 1, complete: false });
+});
+
+test("an admin who can open every ticket gets the full campaign", async () => {
+  const all = async (keys: string[]) => new Set(keys);
+  const one = await campaignFor(mixedSrc, all, "SEC-50");
+  assert.ok(one.found);
+  assert.equal(one.value.complete, true);
+  assert.equal(one.value.reports, 2);
+  assert.deepEqual(one.value.indicators?.subjects, ["hr only payroll lure"]);
+});
+
+test("a failed access check counts as hidden, so the answer gets less detailed, not leakier", async () => {
+  const flaky = async (keys: string[]) => new Set(keys.filter((k) => k === "SEC-50"));
+  const out = await campaignFor(mixedSrc, flaky, "SEC-50");
+  assert.ok(out.found);
+  assert.equal(out.value.complete, false);
 });
