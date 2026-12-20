@@ -1,6 +1,6 @@
 # Demo video script (target about 4:20, hard limit 5:00)
 
-The video must be public on YouTube. Record at 1080p with browser zoom around 125%, so the text is readable. The voice-over below is about 640 words, roughly 4:15 at a relaxed pace. Cut the wait for verdicts in editing.
+The video must be public on YouTube. Record at 1080p with browser zoom around 125%, so the text is readable. The voice-over below is about 520 words, roughly 4 minutes at a relaxed pace, which leaves room for the on-screen waits. Cut the wait for verdicts in editing.
 
 ## Before recording
 
