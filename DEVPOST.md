@@ -31,17 +31,18 @@ When an employee raises **Report a suspicious email** on the Jira Service Manage
    - "A link's text shows a different site than where it goes"
    - "Sender's name claims to be someone their address doesn't back up"
    - "Failed email authentication"
-2. **Writes it back for agents.** An internal comment shows the verdict, the defanged evidence (sender, reply-to, SPF/DKIM/DMARC, every link with its flags, attachments) and next steps. The ticket is labelled and its priority raised.
+2. **Shows agents what matters.** A **Phish check** panel on the ticket shows the verdict, the reasons, the campaign's tickets and defanged indicators, and next steps. An internal comment keeps the full evidence (sender, reply-to, SPF/DKIM/DMARC, every link with its flags, attachments) as an audit trail. The ticket is labelled and its priority raised, never lowered.
 3. **Tells the reporter what to do.** A **Phish check** panel on their portal request and a plain-language reply say: delete it and don't click, or someone will review it, or it looks legitimate. Neither ever shows the links or evidence.
 4. **Groups campaigns.** Reports sharing a sender, sender domain, suspicious link target or distinctive subject join one campaign. Each later report is linked as a duplicate of the first ticket, which keeps a running count. The reporter's panel says "3 other people reported the same email". Auto-resolving duplicates is optional.
-5. **Answers analysts in Rovo.** The **Phish Triage Analyst** agent answers "What phishing campaigns hit us this week?" and "What did the automatic check find on this ticket?". It returns indicators (senders, domains, link sites) ready to block, and only tickets the asker can open.
-6. **Exposes the same tools over MCP.** The tools are `list-campaigns`, `get-campaign` and `get-report-triage`, so an analyst can pull campaign indicators into Claude Code or any MCP client.
+5. **Answers analysts in Rovo.** The **Phish Triage Analyst** agent answers "What phishing campaigns hit us this week?" and "What did the automatic check find on this ticket?". It returns indicators (senders, domains, link sites) ready to block, and only tickets the asker can open. If a campaign includes tickets the asker can't open, its shared indicators are withheld too, so nothing leaks through the grouping.
+6. **Is set up by an admin in 30 seconds.** A settings page holds the organization's email domains (for internal mail and lookalikes of your own domain), which projects to check, and the reporter-reply and duplicate toggles.
+7. **Exposes the same tools over MCP.** The tools are `list-campaigns`, `get-campaign` and `get-report-triage`, so an analyst can pull campaign indicators into Claude Code or any MCP client.
 
 ## How I built it
 
 - **All on Forge.** A Jira trigger pushes each new issue onto a Forge Events queue, so triage is never limited by the trigger's short timeout. A consumer function does the work.
   - Verdicts and campaigns live in Forge KVS with a 30-day TTL.
-  - The portal panel is UI Kit, with `unlicensedAccess` for customers.
+  - The portal panel, the agent's issue panel and the admin page are UI Kit. The portal panel uses `unlicensedAccess` for customers, and the admin page re-checks Jira admin permission on the server.
   - Rovo actions and `rovo:mcp` share handlers.
   - The app declares no egress: nothing leaves Atlassian.
 - **Rules first.** A pure, DOM-free TypeScript engine (about 2,000 lines plus 700 adapted from my earlier project) parses the pasted report: headers, Markdown, HTML or plain text. It extracts sender, reply-to, auth results, links with their visible text, and attachment names, then scores more than 20 signals:
@@ -72,7 +73,7 @@ When an employee raises **Report a suspicious email** on the Jira Service Manage
 
 - With rules alone, the help desk gets a verdict with evidence within a minute, at no running cost, and the email never leaves Atlassian.
 - Campaign grouping turns thirty tickets into one to work, plus twenty-nine reporters who get an answer straight away.
-- 139 unit tests, including 21 adversarial ones, and an honest eval with a blind held-out set.
+- 165 unit tests, including adversarial, fuzz and permission-leak tests, and an honest eval with a blind held-out set.
 
 ## What I learned
 

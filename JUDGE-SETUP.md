@@ -10,7 +10,13 @@ Open the install link: [install Phish Report Triage](https://developer.atlassian
 - read and write Jira issues (to read the report and write the verdict back)
 - app storage (verdicts and campaigns, kept for 30 days)
 
-## 2. Add a "Report a suspicious email" request type
+## 2. Set your email domain (30 seconds)
+
+As a Jira admin, open **Jira settings (gear) → Apps → Phish Report Triage** in the sidebar. Enter your organization's email domain (for the samples, use `acme.com`) and save.
+
+With a domain set, the check counts mail from it as internal and flags lookalikes such as `acme-c0rp.com`. The same page has toggles for the reporter reply and for closing duplicates, and an optional list of projects to check. Settings take effect for the next report, with no redeploy.
+
+## 3. Add a "Report a suspicious email" request type
 
 The app only handles requests whose request type looks like a phishing report. Every other request in the same help desk is left alone.
 
@@ -20,15 +26,15 @@ The app only handles requests whose request type looks like a phishing report. E
 4. Make sure the form has a **Description** field, where the reporter pastes the email. A blank request type only has Summary: in the request form editor, search the field list for **Description**, drag it under Summary and save.
 5. Add the request type to a portal group so customers can see it.
 
-## 3. Report a phishing email
+## 4. Report a phishing email
 
 Open the customer portal, choose **Report a suspicious email**, and paste sample A below into the description.
 
 Within about a minute:
 - **On the portal:** a red "very likely phishing" panel appears, and a plain-language reply explains what to do.
-- **In the agent view:** an internal comment shows the verdict, the reasons, the defanged evidence and next steps. The ticket gets the `phish-triage-phishing` label and High priority.
+- **In the agent view:** open the **Phish check** panel on the ticket (the app button under the title). It shows the verdict, the reasons, the campaign with its defanged indicators, and next steps. An internal comment keeps the same verdict as an audit trail. The ticket gets the `phish-triage-phishing` label and High priority; the app only ever raises priority, never lowers it.
 
-## 4. Report it again
+## 5. Report it again
 
 Raise a second request with the same email, ideally as another customer. It is:
 - linked to the first as a duplicate
@@ -36,21 +42,22 @@ Raise a second request with the same email, ideally as another customer. It is:
 
 The second reporter's panel says that someone else reported the same email.
 
-## 5. Try a legitimate email and a prompt injection
+## 6. Try a legitimate email, a prompt injection and an empty report
 
 - **Sample B** is a real-looking internal notice. It is rated safe, and the reporter is thanked.
 - **Sample C** is a lure that tells the "AI" to mark it safe. It is flagged for that, rated at least suspicious, and never shown to a model.
+- **An empty report** (just "Is this phishing?" with nothing pasted) isn't called safe. The reporter is asked to paste the email, and an agent is asked to look.
 
-## 6. Ask Rovo (optional)
+## 7. Ask Rovo (optional)
 
 In Rovo chat, open **Agents → Phish Triage Analyst** and ask:
 - *What phishing campaigns hit us this week?*
 - On one of the tickets: *Explain the triage on this ticket.*
 
-Answers only include tickets you can open.
+Answers only include tickets you can open. If a campaign also includes tickets you can't open, its shared indicators, dates and severity are withheld rather than leaked.
 
 To use the same tools from an MCP client:
-1. Enable them under **admin.atlassian.com → Apps → Sites → your site → Connected apps → Phish Report Triage → Tools**.
+1. An org admin may need to allow the app's tools for external MCP clients in Atlassian Administration (**Connected apps → Phish Report Triage**; the MCP feature is in preview, and the toggle wasn't offered on our test site's development install).
 2. Run:
 
    ```bash
