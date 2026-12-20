@@ -31,7 +31,7 @@ The app only handles requests whose request type looks like a phishing report. E
 Open the customer portal, choose **Report a suspicious email**, and paste sample A below into the description.
 
 Within about a minute:
-- **On the portal:** a red "very likely phishing" panel appears, and a plain-language reply explains what to do.
+- **On the portal:** a red "very likely phishing" panel appears, and a plain-language reply explains what to do. Under the panel, choose **I entered a password or code** to see the advice and the comment text a reporter would paste.
 - **In the agent view:** open the **Phish check** panel on the ticket (the app button under the title). It shows the verdict, the reasons, the campaign with its defanged indicators, and next steps. An internal comment keeps the same verdict as an audit trail. The ticket gets the `phish-triage-phishing` label and High priority; the app only ever raises priority, never lowers it.
 - **Review it:** at the bottom of the panel, click **Change to safe** (or **Confirm: phishing**). The label changes, an internal comment names you, and the reporter's portal panel now says the help desk checked the email. Only people who can edit the ticket can do this.
 

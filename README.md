@@ -18,7 +18,7 @@ Built for [Codegeist 2026](https://codegeist2026.devpost.com/), in the Apps for 
 
 | Who | What they see |
 |---|---|
-| **Employee** (portal customer) | A **Phish check** panel on their request: "This email is very likely phishing: delete it, don't click". It also says when others reported the same email. A plain-language reply on the request says the same. |
+| **Employee** (portal customer) | A **Phish check** panel on their request: "This email is very likely phishing: delete it, don't click". It also says when others reported the same email. A plain-language reply on the request says the same. Below it, **"Did you already do anything with the email?"**: picking "I entered a password" or "I opened an attachment" shows what to do now and a sentence to paste into a comment for the help desk. The choice isn't stored or sent, and the panel says so. |
 | **Agent** | A **Phish check** issue panel with the verdict, reasons, the campaign's tickets and defanged indicators, and next steps. Buttons confirm or change the verdict: labels, priority (raise only), the reporter's panel and the campaign verdict follow, and an internal comment names who did it. An internal comment keeps the same verdict and the full evidence (sender, reply-to, authentication, links, attachments) as an audit trail. Labels `phish-triage-phishing\|suspicious\|safe`; priority raised to High or Medium, never lowered. |
 | **Analyst on shift** | A **Phish review queue** page (Apps menu): open flagged reports no one has reviewed, phishing first and then the longest waiting, with the scam type and main warning sign. Reports missing the email are listed separately. The list comes from a Jira search run as the viewer, so it only shows tickets they can open. |
 | **Jira admin** | A settings page (Jira settings → Apps → Phish Report Triage) for the organization's email domains, which projects to check, the reporter reply and duplicate auto-close. Stored per site; no redeploy. |
@@ -80,7 +80,7 @@ The rules are tuned to flag widely and to say "phishing" outright only on overwh
 
 ## Security tests
 
-208 unit tests. [app/test/hardening.test.ts](app/test/hardening.test.ts), [fuzz.test.ts](app/test/fuzz.test.ts) and [insights.test.ts](app/test/insights.test.ts) cover:
+214 unit tests. [app/test/hardening.test.ts](app/test/hardening.test.ts), [fuzz.test.ts](app/test/fuzz.test.ts) and [insights.test.ts](app/test/insights.test.ts) cover:
 - seven prompt-injection phrasings, including ones hidden in the subject, display name and link text
 - five ways of escaping the prompt fence
 - malformed and hostile model output
@@ -146,6 +146,7 @@ app/
   src/check-email.ts  rules-only check of a pasted email for Rovo and MCP (pure)
   src/memory-store.ts in-memory claim store for tests (same resume rules as KVS)
   src/playbooks.ts    response steps matched to the kind of scam (pure)
+  src/reporter-guidance.ts  the reporter's "did you already do anything?" advice (pure)
   src/review-queue.ts the review queue (pure); src/queue-resolver.ts runs the Jira search as the viewer
   src/frontend/       portal panel, issue panel and admin page (UI Kit)
   test/               unit tests

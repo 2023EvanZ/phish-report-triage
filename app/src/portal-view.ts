@@ -14,6 +14,8 @@ export interface PortalView {
   pending: boolean;
   /** Other people who reported the same email (0 when none or unknown). */
   othersReported: number;
+  /** Offer the "did you already do anything with it?" choices (not on safe or pending reports). */
+  askInteraction?: boolean;
 }
 
 const VIEW: Record<Verdict, Omit<PortalView, "othersReported" | "pending">> = {
@@ -22,7 +24,7 @@ const VIEW: Record<Verdict, Omit<PortalView, "othersReported" | "pending">> = {
     title: "This email is very likely phishing",
     lines: [
       "Delete it, and don't click its links, open its attachments or reply.",
-      "If you already clicked, entered your password or opened an attachment, add a comment below right away.",
+      "If you already clicked, entered your password or opened an attachment, add a comment on this request right away.",
     ],
   },
   suspicious: {
@@ -33,7 +35,7 @@ const VIEW: Record<Verdict, Omit<PortalView, "othersReported" | "pending">> = {
   safe: {
     appearance: "success",
     title: "No signs of phishing found",
-    lines: ["The help desk will confirm. If you're still unsure, don't act on the email yet: add a comment below."],
+    lines: ["The help desk will confirm. If you're still unsure, don't act on the email yet: add a comment on this request."],
   },
 };
 
@@ -44,7 +46,7 @@ const REVIEWED: Record<Verdict, Omit<PortalView, "othersReported" | "pending">> 
     title: "The help desk confirmed this email is phishing",
     lines: [
       "Delete it, and don't click its links, open its attachments or reply.",
-      "If you already clicked, entered your password or opened an attachment, add a comment below right away.",
+      "If you already clicked, entered your password or opened an attachment, add a comment on this request right away.",
     ],
   },
   suspicious: {
@@ -64,19 +66,21 @@ export function portalView(record: TriageRecord | null, campaign: Campaign | nul
     return { appearance: "information", title: "Checking your report", lines: ["This usually takes under a minute. Until then, don't click anything in the email."], othersReported: 0, pending: true };
   }
   const others = campaign ? Math.max(0, campaign.members.length - 1) : 0;
+  const askInteraction = record.verdict !== "safe";
   if (record.review) {
     const view = REVIEWED[record.verdict];
-    return { ...view, lines: [...view.lines], othersReported: others, pending: false };
+    return { ...view, lines: [...view.lines], othersReported: others, pending: false, askInteraction };
   }
   if (record.reasons.includes("too-little-content")) {
     return {
       appearance: "warning",
       title: "We couldn't see the email",
-      lines: ["Reply below with the email pasted in (sender, subject and text) so the help desk can check it. Until then, don't click anything in it."],
+      lines: ["Add a comment on this request with the email pasted in (sender, subject and text) so the help desk can check it. Until then, don't click anything in it."],
       othersReported: others,
       pending: false,
+      askInteraction: true,
     };
   }
   const view = VIEW[record.verdict];
-  return { ...view, lines: [...view.lines], othersReported: others, pending: false };
+  return { ...view, lines: [...view.lines], othersReported: others, pending: false, askInteraction };
 }
