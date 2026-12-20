@@ -188,12 +188,22 @@ function linkFeature(href: string, text: string, orgDomains: string[]): LinkFeat
   };
 }
 
+// A sender domain is attacker text: "x@%" or "x@[::" is not a valid host, and must not
+// throw and stop the whole triage. Unparseable means no domain signals.
+function senderUrlSignals(domain: string): UrlSignals | null {
+  try {
+    return urlSignals(new URL(`https://${domain}/`));
+  } catch {
+    return null;
+  }
+}
+
 export function extractFeatures(input: ReportInput, opts: FeatureOptions = {}): ReportFeatures {
   const orgDomains = opts.orgDomains ?? [];
   const parsed = parseReport(input);
   const from = parsed.from;
   const senderDomain = from?.domain ?? "";
-  const senderSignals = senderDomain ? urlSignals(new URL(`https://${senderDomain}/`)) : null;
+  const senderSignals = senderDomain ? senderUrlSignals(senderDomain) : null;
   const internalSender = senderDomain !== "" && isOrgHost(senderDomain, orgDomains);
   const freeMailSender = FREE_MAIL.has(registrableDomain(senderDomain));
 
