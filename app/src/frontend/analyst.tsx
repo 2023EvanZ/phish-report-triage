@@ -12,6 +12,22 @@ function App() {
   const [view, setView] = useState<AnalystView | null | undefined>(undefined);
   const [failed, setFailed] = useState(false);
   const [nonce, setNonce] = useState(0);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [reviewError, setReviewError] = useState<string | null>(null);
+
+  const review = async (verdict: string) => {
+    setBusy(verdict);
+    setReviewError(null);
+    try {
+      const res = (await invoke("reviewVerdict", { verdict })) as { ok: boolean; message?: string; view?: AnalystView };
+      if (res.ok && res.view) setView(res.view);
+      else setReviewError(res.message ?? "Couldn't save the review.");
+    } catch {
+      setReviewError("Couldn't save the review. Try again.");
+    } finally {
+      setBusy(null);
+    }
+  };
 
   useEffect(() => {
     let polls = 0;
@@ -58,7 +74,7 @@ function App() {
         <Lozenge appearance={view.appearance} isBold>{view.verdict}</Lozenge>
       </Box>
       <Text><Strong>{view.headline}</Strong></Text>
-      <Text>{`${view.confidenceText}, ${fmt(view.checkedText)}`}</Text>
+      <Text>{view.reviewText ? `${view.confidenceText}. Reviewed ${fmt(view.reviewText)}.` : `${view.confidenceText}, ${fmt(view.checkedText)}`}</Text>
 
       {view.reasons.length ? (
         <Box>
@@ -84,6 +100,25 @@ function App() {
       <Box>
         <Heading as="h4">Next steps</Heading>
         <Stack space="space.050">{view.nextSteps.map((s) => <Text key={s}>{`• ${s}`}</Text>)}</Stack>
+      </Box>
+      <Box>
+        <Heading as="h4">{view.reviewText ? "Change the verdict" : "Review the verdict"}</Heading>
+        <Stack space="space.100">
+          <Inline space="space.100" shouldWrap>
+            {view.actions.map((a) => (
+              <Button
+                key={a.verdict}
+                appearance={a.label.startsWith("Confirm") ? "primary" : "default"}
+                isDisabled={busy !== null}
+                onClick={() => void review(a.verdict)}
+              >
+                {busy === a.verdict ? "Saving…" : a.label}
+              </Button>
+            ))}
+          </Inline>
+          <Text>Updates the labels, the reporter's portal panel and the campaign, and adds an internal comment naming you.</Text>
+          {reviewError ? <SectionMessage appearance="error"><Text>{reviewError}</Text></SectionMessage> : null}
+        </Stack>
       </Box>
       <Text>Indicators are defanged ([.] and hxxp) so they can't be clicked by accident.</Text>
     </Stack>

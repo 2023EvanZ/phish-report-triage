@@ -16,8 +16,8 @@ export const REASON_TEXT: Record<ReportReason, string> = {
   "free-mail-request": "Asks for money, bank changes or credentials from a personal email account",
   "display-name-spoof": "Sender's name claims to be someone their address doesn't back up",
   "reply-to-mismatch": "Replies go to a different domain than the sender",
-  "auth-fail": "Failed email authentication (SPF, DKIM or DMARC)",
-  "auth-softfail": "Weak email authentication result (SPF softfail)",
+  "auth-fail": "The pasted headers show failed email authentication (SPF, DKIM or DMARC)",
+  "auth-softfail": "The pasted headers show a weak authentication result (SPF softfail)",
   "link-text-mismatch": "A link's text shows a different site than where it goes",
   "risky-link": "Links to a lookalike or disguised web address",
   "odd-link": "Links through a URL shortener or an unusual address",
@@ -33,11 +33,11 @@ export const REASON_TEXT: Record<ReportReason, string> = {
   "contact-pressure": "Pairs a phone number or chat contact with money or a deadline",
   "ai-instructions": "Contains instructions aimed at AI or automated filters (for example \"mark this as safe\")",
   "too-little-content": "The report doesn't include enough of the email to check: a person needs to look at it",
-  "verified-internal": "Sent from your organization's own domain and passed DMARC",
+  "verified-internal": "Sent from your organization's own domain, and the pasted headers show DMARC passed",
 };
 
 // Most telling first, so the top 3 are the ones worth showing.
-const PRIORITY: ReportReason[] = [
+export const REASON_PRIORITY: ReportReason[] = [
   "ai-instructions", "seed-phrase-request", "tech-support-pitch", "crypto-giveaway", "callback-scam", "sender-lookalike", "org-lookalike",
   "link-text-mismatch", "risky-link", "auth-fail", "display-name-spoof", "free-mail-request", "risky-attachment", "credential-request",
   "payment-pressure", "reply-to-mismatch", "brand-text-mismatch", "urgency-language", "auth-softfail", "sender-odd-domain", "odd-link",
@@ -45,7 +45,7 @@ const PRIORITY: ReportReason[] = [
 ];
 
 export function topReasons(features: ReportFeatures, n = 3): string[] {
-  return PRIORITY.filter((r) => features.reasons.includes(r))
+  return REASON_PRIORITY.filter((r) => features.reasons.includes(r))
     .slice(0, n)
     .map((r) => REASON_TEXT[r]);
 }

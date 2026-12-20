@@ -30,13 +30,13 @@ When an employee raises **Report a suspicious email** on the Jira Service Manage
 1. **Triages it within a minute.** The verdict is phishing, suspicious or safe, with a confidence and the top reasons, in plain English:
    - "A link's text shows a different site than where it goes"
    - "Sender's name claims to be someone their address doesn't back up"
-   - "Failed email authentication"
-2. **Shows agents what matters.** A **Phish check** panel on the ticket shows the verdict, the reasons, the campaign's tickets and defanged indicators, and next steps. An internal comment keeps the full evidence (sender, reply-to, SPF/DKIM/DMARC, every link with its flags, attachments) as an audit trail. The ticket is labelled and its priority raised, never lowered.
+   - "The pasted headers show failed email authentication"
+2. **Shows agents what matters.** A **Phish check** panel on the ticket shows the verdict, the reasons, the campaign's tickets and defanged indicators, and next steps. An internal comment keeps the full evidence (sender, reply-to, SPF/DKIM/DMARC, every link with its flags, attachments) as an audit trail. The ticket is labelled and its priority raised, never lowered. One click confirms or changes the verdict: the labels, the reporter's panel ("the help desk checked this email") and the campaign's verdict follow, and an internal comment names who changed it.
 3. **Tells the reporter what to do.** A **Phish check** panel on their portal request and a plain-language reply say: delete it and don't click, or someone will review it, or it looks legitimate. Neither ever shows the links or evidence.
 4. **Groups campaigns.** Reports sharing a sender, sender domain, suspicious link target or distinctive subject join one campaign. Each later report is linked as a duplicate of the first ticket, which keeps a running count. The reporter's panel says "3 other people reported the same email". Auto-resolving duplicates is optional.
-5. **Answers analysts in Rovo.** The **Phish Triage Analyst** agent answers "What phishing campaigns hit us this week?" and "What did the automatic check find on this ticket?". It returns indicators (senders, domains, link sites) ready to block, and only tickets the asker can open. If a campaign includes tickets the asker can't open, its shared indicators are withheld too, so nothing leaks through the grouping.
+5. **Answers analysts in Rovo.** The **Phish Triage Analyst** agent answers "What phishing campaigns hit us this week?" and "What did the automatic check find on this ticket?". It returns indicators (senders, domains, link sites) ready to block, and only tickets the asker can open. If a campaign includes tickets the asker can't open, its shared indicators are withheld too, so nothing leaks through the grouping. An analyst can also paste a suspicious email straight into the chat ("is this phishing?") and get the verdict, reasons, defanged evidence and next steps, with nothing stored and no ticket raised.
 6. **Is set up by an admin in 30 seconds.** A settings page holds the organization's email domains (for internal mail and lookalikes of your own domain), which projects to check, and the reporter-reply and duplicate toggles.
-7. **Exposes the same tools over MCP.** The tools are `list-campaigns`, `get-campaign` and `get-report-triage`, so an analyst can pull campaign indicators into Claude Code or any MCP client.
+7. **Exposes the same tools over MCP.** The tools are `list-campaigns`, `get-campaign`, `get-report-triage` and `check-email`, so an analyst can pull campaign indicators into Claude Code or any MCP client, or check an email from there.
 
 ## How I built it
 
@@ -73,7 +73,7 @@ When an employee raises **Report a suspicious email** on the Jira Service Manage
 
 - With rules alone, the help desk gets a verdict with evidence within a minute, at no running cost, and the email never leaves Atlassian.
 - Campaign grouping turns thirty tickets into one to work, plus twenty-nine reporters who get an answer straight away.
-- 165 unit tests, including adversarial, fuzz and permission-leak tests, and an honest eval with a blind held-out set.
+- 185 unit tests, including adversarial, fuzz and permission-leak tests, and an honest eval with a blind held-out set.
 
 ## What I learned
 

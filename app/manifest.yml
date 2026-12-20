@@ -43,10 +43,12 @@ modules:
         - What phishing campaigns hit us this week?
         - Summarize the biggest campaign of the last 30 days
         - What did the automatic check find on this ticket?
+        - Check this email for phishing (paste it in)
       actions:
         - list-campaigns
         - get-campaign
         - get-report-triage
+        - check-email
   rovo:mcp:
     - key: phish-triage-mcp
       name: Phish Report Triage
@@ -54,6 +56,7 @@ modules:
         - list-campaigns
         - get-campaign
         - get-report-triage
+        - check-email
   action:
     - key: list-campaigns
       name: List phishing campaigns
@@ -94,6 +97,19 @@ modules:
           type: string
           required: false
           description: The ticket of the reported email, e.g. SEC-12.
+    - key: check-email
+      name: Check an email for phishing
+      function: check-email-fn
+      actionVerb: GET
+      description: |
+        Check a pasted email for phishing with the app's rules, without raising a ticket. Returns a
+        verdict, confidence, reasons, defanged evidence and next steps. Nothing is stored.
+      inputs:
+        email:
+          title: Email
+          type: string
+          required: true
+          description: The full suspicious email as pasted text, ideally with headers (From, Reply-To, Subject, Authentication-Results) and body.
   consumer:
     - key: triage-consumer
       queue: triage-queue
@@ -116,6 +132,8 @@ modules:
       handler: index.getCampaignAction
     - key: get-report-triage-fn
       handler: index.getReportTriageAction
+    - key: check-email-fn
+      handler: index.checkEmailAction
 resources:
   - key: portal-panel
     path: src/frontend/portal.tsx

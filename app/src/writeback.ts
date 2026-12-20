@@ -28,6 +28,8 @@ export interface TriageRecord {
   /** The campaign's id (its first ticket), when the report was grouped. */
   campaignId?: string;
   at: string;
+  /** Set once an agent confirmed or changed the verdict from the issue panel. */
+  review?: { automaticVerdict: Verdict; at: string };
 }
 
 export interface TriageStore {

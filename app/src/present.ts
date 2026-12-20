@@ -74,7 +74,7 @@ function evidence(f: ReportFeatures): Node[][] {
   }
   if (f.replyTo) items.push([text("Replies go to: ", ["strong"]), text(clip(defangDomain(f.replyTo.address), 200), ["code"])]);
   const { spf, dkim, dmarc } = f.auth;
-  if ([spf, dkim, dmarc].some((r) => r !== "unknown")) items.push([text("Authentication: ", ["strong"]), text(`SPF ${spf}, DKIM ${dkim}, DMARC ${dmarc}`)]);
+  if ([spf, dkim, dmarc].some((r) => r !== "unknown")) items.push([text("Authentication (as written in the pasted headers, not verified): ", ["strong"]), text(`SPF ${spf}, DKIM ${dkim}, DMARC ${dmarc}`)]);
   for (const l of f.links.slice(0, 5)) {
     const flags = [l.internal ? "your domain" : "", l.textMismatch ? "text shows another site" : "", l.urlScore >= 3 ? "lookalike or disguised address" : "", l.shortener ? "URL shortener" : ""].filter(Boolean);
     items.push([

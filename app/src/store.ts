@@ -30,7 +30,8 @@ export const forgeStore: TriageStore = {
     await kvs.delete(claimKey(issueKey));
   },
   async save(record: TriageRecord) {
-    await kvs.set(recordKey(record.issueKey), record);
+    // Kept 30 days, like campaigns and claims (the privacy policy promises it).
+    await kvs.set(recordKey(record.issueKey), record, { ttl: { value: 30, unit: "DAYS" } });
   },
 };
 
@@ -50,6 +51,11 @@ const hashKey = (k: string) => createHash("sha256").update(k).digest("hex").slic
 export const forgeCampaigns: CampaignStore = {
   join: (issueKey, keys, now, verdict) => joinCampaign(campaignKv, hashKey, issueKey, keys, now, verdict),
 };
+
+export const getTriageRecord = async (issueKey: string) => ((await kvs.get(recordKey(issueKey))) as TriageRecord | undefined) ?? null;
+export const getCampaignById = async (id: string) => ((await kvs.get(`campaign:${id}`)) as Campaign | undefined) ?? null;
+/** Renews the campaign's 30 days, like every other campaign write. */
+export const saveCampaign = (c: Campaign) => campaignKv.set(`campaign:${c.id}`, c);
 
 /** For the portal panel: a report's stored verdict and its campaign. */
 export async function readTriage(issueKey: string): Promise<{ record: TriageRecord | null; campaign: Campaign | null }> {

@@ -5,7 +5,7 @@ import type { CampaignSummary, ReportTriage } from "../src/insights.ts";
 
 const tri = (over: Partial<ReportTriage> = {}): { found: true; value: ReportTriage } => ({
   found: true,
-  value: { ticket: "SEC-4", verdict: "phishing", confidence: 0.9, reasons: ["Failed email authentication"], checkedBy: "rules", triagedAt: "2026-12-19T10:00:00Z", campaign: null, ...over },
+  value: { ticket: "SEC-4", verdict: "phishing", confidence: 0.9, reasons: ["Failed email authentication"], checkedBy: "rules", triagedAt: "2026-12-19T10:00:00Z", review: null, campaign: null, ...over } as ReportTriage,
 });
 const camp = (over: Partial<CampaignSummary> = {}): { found: true; value: CampaignSummary } => ({
   found: true,

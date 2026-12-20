@@ -26,7 +26,7 @@ const record = (issueKey: string, campaignId?: string): TriageRecord => ({
 const RECORDS: Record<string, TriageRecord> = { "SEC-4": record("SEC-4", "SEC-1"), "SEC-9": record("SEC-9"), "HR-2": record("HR-2", "HR-1") };
 
 const src: InsightsSource = {
-  listCampaigns: async () => CAMPAIGNS,
+  listCampaigns: async () => ({ campaigns: CAMPAIGNS, truncated: false }),
   getRecord: async (k) => RECORDS[k] ?? null,
   getCampaign: async (id) => CAMPAIGNS.find((c) => c.id === id) ?? null,
 };
@@ -96,7 +96,7 @@ test("report triage gives readable reasons and the campaign", async () => {
 // A campaign that spans a project the user can't open: SEC-50 (visible) and HR-50 (hidden).
 const MIXED = camp("HR-50", ["HR-50", "SEC-50"], 1, ["from:hidden-sender@secret-lure.example", "subject:hr only payroll lure"]);
 const mixedSrc: InsightsSource = {
-  listCampaigns: async () => [MIXED],
+  listCampaigns: async () => ({ campaigns: [MIXED], truncated: false }),
   getRecord: async (k) => (k === "SEC-50" ? record("SEC-50", "HR-50") : null),
   getCampaign: async () => MIXED,
 };
@@ -134,4 +134,17 @@ test("a failed access check counts as hidden, so the answer gets less detailed, 
   const out = await campaignFor(mixedSrc, flaky, "SEC-50");
   assert.ok(out.found);
   assert.equal(out.value.complete, false);
+});
+
+test("listing and access-check limits are disclosed, never silent", async () => {
+  const big = camp("BIG-1", Array.from({ length: 250 }, (_, i) => `BIG-${i + 1}`), 1);
+  const truncatedSrc: InsightsSource = { ...src, listCampaigns: async () => ({ campaigns: [big], truncated: true }) };
+  const capped = async (keys: string[]) => new Set(keys.slice(0, 200));
+  const list = await recentCampaigns(truncatedSrc, capped, { now: NOW });
+  assert.match(list.note ?? "", /first 200 tickets/);
+  assert.match(list.note ?? "", /more campaigns in storage/);
+  assert.equal(list.campaigns[0].complete, false);
+  assert.match(list.campaigns[0].note ?? "", /first 200 tickets/);
+  const plain = await recentCampaigns(src, secAgent, { now: NOW });
+  assert.equal(plain.note, undefined);
 });

@@ -7,7 +7,8 @@ Each report is triaged the moment it's raised, inside Atlassian:
 - **The ticket:** labelled and prioritised.
 - **The reporter:** told in plain language what to do.
 - **Campaigns:** reports of the same email are grouped into one, so the help desk works one ticket instead of thirty.
-- **Rovo and MCP:** analysts can ask a Rovo agent, or any MCP client, "what campaigns hit us this week?"
+- **Analyst review:** one click confirms or changes the verdict; labels, the reporter's panel and the campaign follow.
+- **Rovo and MCP:** analysts can ask a Rovo agent, or any MCP client, "what campaigns hit us this week?", or paste an email and get a verdict without raising a ticket.
 
 Built for [Codegeist 2026](https://codegeist2026.devpost.com/), in the Apps for Business Teams category.
 
@@ -16,11 +17,11 @@ Built for [Codegeist 2026](https://codegeist2026.devpost.com/), in the Apps for 
 | Who | What they see |
 |---|---|
 | **Employee** (portal customer) | A **Phish check** panel on their request: "This email is very likely phishing: delete it, don't click". It also says when others reported the same email. A plain-language reply on the request says the same. |
-| **Agent** | A **Phish check** issue panel with the verdict, reasons, the campaign's tickets and defanged indicators, and next steps. An internal comment keeps the same verdict and the full evidence (sender, reply-to, authentication, links, attachments) as an audit trail. Labels `phish-triage-phishing\|suspicious\|safe`; priority raised to High or Medium, never lowered. |
+| **Agent** | A **Phish check** issue panel with the verdict, reasons, the campaign's tickets and defanged indicators, and next steps. Buttons confirm or change the verdict: labels, priority (raise only), the reporter's panel and the campaign verdict follow, and an internal comment names who did it. An internal comment keeps the same verdict and the full evidence (sender, reply-to, authentication, links, attachments) as an audit trail. Labels `phish-triage-phishing\|suspicious\|safe`; priority raised to High or Medium, never lowered. |
 | **Jira admin** | A settings page (Jira settings → Apps → Phish Report Triage) for the organization's email domains, which projects to check, the reporter reply and duplicate auto-close. Stored per site; no redeploy. |
 | **Repeat reports** | Linked as duplicates to the campaign's first ticket, which gets a running count. Auto-resolving duplicates is optional. |
-| **Analyst in Rovo** | The **Phish Triage Analyst** agent answers questions on campaigns and on any ticket's triage, filtered to tickets the asker can open. A campaign that also includes tickets the asker can't open withholds its indicators, dates and severity. |
-| **Analyst in an MCP client** | The same three tools through `rovo:mcp`, for example from Claude Code. |
+| **Analyst in Rovo** | The **Phish Triage Analyst** agent answers questions on campaigns and on any ticket's triage, filtered to tickets the asker can open. A campaign that also includes tickets the asker can't open withholds its indicators, dates and severity. **Check this email:** paste a suspicious email into the chat and get a rules verdict, reasons, defanged evidence and next steps, with nothing stored and no ticket raised. |
+| **Analyst in an MCP client** | The same four tools through `rovo:mcp`, for example from Claude Code. |
 
 ## How it works
 
@@ -75,7 +76,7 @@ The rules are tuned to flag widely and to say "phishing" outright only on overwh
 
 ## Security tests
 
-165 unit tests. [app/test/hardening.test.ts](app/test/hardening.test.ts), [fuzz.test.ts](app/test/fuzz.test.ts) and [insights.test.ts](app/test/insights.test.ts) cover:
+185 unit tests. [app/test/hardening.test.ts](app/test/hardening.test.ts), [fuzz.test.ts](app/test/fuzz.test.ts) and [insights.test.ts](app/test/insights.test.ts) cover:
 - seven prompt-injection phrasings, including ones hidden in the subject, display name and link text
 - five ways of escaping the prompt fence
 - malformed and hostile model output
@@ -87,6 +88,10 @@ The rules are tuned to flag widely and to say "phishing" outright only on overwh
 - 2,000 generated malformed emails (broken addresses, bidi and control characters, junk headers) never crash triage
 - campaigns that span tickets the asker can't open leak none of their indicators, dates, severity or total
 - empty reports are never called safe
+- a pasted email in Rovo chat can't talk its way to "safe", and nothing in the answer is clickable
+- only someone who can edit the ticket can review its verdict; the audit comment is written before anything changes, and no account ID is stored
+- authentication results are labelled "as written in the pasted headers, not verified", because anyone can type them
+- answers say when the 200-ticket access check or the campaign listing was cut short, instead of silently dropping data
 
 ## Run it yourself
 
@@ -131,6 +136,8 @@ app/
   src/insights.ts     campaign and triage answers for Rovo and MCP (pure)
   src/settings*.ts    admin settings: validation, per-site storage, admin check
   src/analyst-view.ts the agent's issue panel (pure view model)
+  src/correction.ts   analyst review: confirm or change a verdict (pure, deps injected)
+  src/check-email.ts  rules-only check of a pasted email for Rovo and MCP (pure)
   src/frontend/       portal panel, issue panel and admin page (UI Kit)
   test/               unit tests
   eval/               labelled cases and the scoring harness

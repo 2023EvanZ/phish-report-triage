@@ -37,11 +37,37 @@ const VIEW: Record<Verdict, Omit<PortalView, "othersReported" | "pending">> = {
   },
 };
 
+// Once an agent has reviewed the report, the reporter hears it from the help desk.
+const REVIEWED: Record<Verdict, Omit<PortalView, "othersReported" | "pending">> = {
+  phishing: {
+    appearance: "error",
+    title: "The help desk confirmed this email is phishing",
+    lines: [
+      "Delete it, and don't click its links, open its attachments or reply.",
+      "If you already clicked, entered your password or opened an attachment, add a comment below right away.",
+    ],
+  },
+  suspicious: {
+    appearance: "warning",
+    title: "The help desk is still checking this email",
+    lines: ["Until they reply, don't click its links, open its attachments or reply to it."],
+  },
+  safe: {
+    appearance: "success",
+    title: "The help desk checked this email: it isn't phishing",
+    lines: ["You can treat it as a normal email. Thanks for reporting it."],
+  },
+};
+
 export function portalView(record: TriageRecord | null, campaign: Campaign | null): PortalView {
   if (!record) {
     return { appearance: "information", title: "Checking your report", lines: ["This usually takes under a minute. Until then, don't click anything in the email."], othersReported: 0, pending: true };
   }
   const others = campaign ? Math.max(0, campaign.members.length - 1) : 0;
+  if (record.review) {
+    const view = REVIEWED[record.verdict];
+    return { ...view, lines: [...view.lines], othersReported: others, pending: false };
+  }
   if (record.reasons.includes("too-little-content")) {
     return {
       appearance: "warning",

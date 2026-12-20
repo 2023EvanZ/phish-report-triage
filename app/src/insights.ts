@@ -14,7 +14,8 @@ import type { TriageRecord } from "./writeback";
 export type AccessCheck = (issueKeys: string[]) => Promise<Set<string>>;
 
 export interface InsightsSource {
-  listCampaigns(): Promise<Campaign[]>;
+  /** `truncated` when storage held more campaigns than one listing reads. */
+  listCampaigns(): Promise<{ campaigns: Campaign[]; truncated: boolean }>;
   getRecord(issueKey: string): Promise<TriageRecord | null>;
   getCampaign(id: string): Promise<Campaign | null>;
 }
@@ -68,6 +69,11 @@ export interface CampaignSummary {
   note?: string;
 }
 
+/** Tickets checked for access per answer; the rest count as hidden (the safe side). */
+export const MAX_ACCESS_CHECKS = 200;
+export const ACCESS_CAP_NOTE = `Access was checked for the first ${MAX_ACCESS_CHECKS} tickets only; reports past that are treated as hidden.`;
+export const LISTING_CAP_NOTE = "There were more campaigns in storage than one answer reads, so older or smaller ones may be missing.";
+
 export const PARTIAL_NOTE = "Some reports in this campaign are on tickets you can't open, so its shared indicators, dates and severity are hidden.";
 
 function summarize(c: Campaign, visible: Set<string>): CampaignSummary | null {
@@ -75,7 +81,8 @@ function summarize(c: Campaign, visible: Set<string>): CampaignSummary | null {
   if (!tickets.length) return null;
   const ticket = visible.has(c.primaryKey) ? c.primaryKey : tickets[0];
   if (tickets.length < c.members.length) {
-    return { ticket, verdict: "unknown", reports: tickets.length, tickets, complete: false, note: PARTIAL_NOTE };
+    const note = c.members.length > MAX_ACCESS_CHECKS ? `${PARTIAL_NOTE} ${ACCESS_CAP_NOTE}` : PARTIAL_NOTE;
+    return { ticket, verdict: "unknown", reports: tickets.length, tickets, complete: false, note };
   }
   return {
     ticket,
@@ -109,19 +116,28 @@ export interface CampaignList {
 export async function recentCampaigns(src: InsightsSource, canSee: AccessCheck, opts: { days?: unknown; now: Date }): Promise<CampaignList> {
   const days = clampDays(opts.days);
   const since = new Date(opts.now.getTime() - days * 86_400_000).toISOString();
-  const recent = (await src.listCampaigns()).filter((c) => c.lastSeen >= since);
-  const visible = await canSee([...new Set(recent.flatMap((c) => c.members))]);
+  const listed = await src.listCampaigns();
+  const recent = listed.campaigns.filter((c) => c.lastSeen >= since);
+  // Biggest first, so the access-check budget goes to the campaigns that matter most.
+  recent.sort((a, b) => b.members.length - a.members.length);
+  const memberKeys = [...new Set(recent.flatMap((c) => c.members))];
+  const visible = await canSee(memberKeys);
   const campaigns = recent
     .map((c) => summarize(c, visible))
     .filter((c): c is CampaignSummary => c !== null)
     .sort((a, b) => b.reports - a.reports || (b.lastSeen ?? "").localeCompare(a.lastSeen ?? ""));
   const shown = campaigns.slice(0, MAX_CAMPAIGNS);
+  const notes = [
+    ...(campaigns.length > shown.length ? [`Showing the ${MAX_CAMPAIGNS} largest of ${campaigns.length} campaigns.`] : []),
+    ...(memberKeys.length > MAX_ACCESS_CHECKS ? [ACCESS_CAP_NOTE] : []),
+    ...(listed.truncated ? [LISTING_CAP_NOTE] : []),
+  ];
   return {
     days,
     since,
     campaigns: shown,
     totalReports: shown.reduce((n, c) => n + c.reports, 0),
-    ...(campaigns.length > shown.length ? { note: `Showing the ${MAX_CAMPAIGNS} largest of ${campaigns.length} campaigns.` } : {}),
+    ...(notes.length ? { note: notes.join(" ") } : {}),
   };
 }
 
@@ -157,6 +173,8 @@ export interface ReportTriage {
   reasons: string[];
   checkedBy: "rules" | "rules and model";
   triagedAt: string;
+  /** Present when an agent confirmed or changed the verdict; `automaticVerdict` is what the rules said. */
+  review: { automaticVerdict: Verdict; at: string } | null;
   /** Counts only reports the user can open; `complete` says whether that is all of them. */
   campaign: { ticket: string; reports: number; complete: boolean } | null;
 }
@@ -180,6 +198,7 @@ export async function reportTriage(src: InsightsSource, canSee: AccessCheck, raw
       reasons: record.reasons.map((r) => REASON_TEXT[r as ReportReason] ?? r),
       checkedBy: record.modelUsed ? "rules and model" : "rules",
       triagedAt: record.at,
+      review: record.review ?? null,
       campaign:
         campaign && campaign.members.length > 1
           ? { ticket: visible.has(campaign.primaryKey) ? campaign.primaryKey : key, reports: seen.length, complete: seen.length === campaign.members.length }

@@ -33,6 +33,7 @@ Open the customer portal, choose **Report a suspicious email**, and paste sample
 Within about a minute:
 - **On the portal:** a red "very likely phishing" panel appears, and a plain-language reply explains what to do.
 - **In the agent view:** open the **Phish check** panel on the ticket (the app button under the title). It shows the verdict, the reasons, the campaign with its defanged indicators, and next steps. An internal comment keeps the same verdict as an audit trail. The ticket gets the `phish-triage-phishing` label and High priority; the app only ever raises priority, never lowers it.
+- **Review it:** at the bottom of the panel, click **Change to safe** (or **Confirm: phishing**). The label changes, an internal comment names you, and the reporter's portal panel now says the help desk checked the email. Only people who can edit the ticket can do this.
 
 ## 5. Report it again
 
@@ -53,6 +54,7 @@ The second reporter's panel says that someone else reported the same email.
 In Rovo chat, open **Agents → Phish Triage Analyst** and ask:
 - *What phishing campaigns hit us this week?*
 - On one of the tickets: *Explain the triage on this ticket.*
+- *Is this phishing?* followed by sample A pasted in. The agent checks it on the spot: verdict, reasons, defanged evidence and next steps. Nothing is stored and no ticket is raised.
 
 Answers only include tickets you can open. If a campaign also includes tickets you can't open, its shared indicators, dates and severity are withheld rather than leaked.
 

@@ -14,6 +14,10 @@ export interface AnalystView {
   confidenceText?: string;
   reasons: string[];
   checkedText?: string;
+  /** "Reviewed by the help desk ..." once an agent confirmed or changed the verdict. */
+  reviewText?: string;
+  /** Review buttons to offer: the verdicts an agent can set from here. */
+  actions: { verdict: Verdict; label: string }[];
   campaign?: {
     reports: number;
     tickets: string[];
@@ -31,6 +35,21 @@ const HEADLINE: Record<Verdict, string> = {
   suspicious: "The automatic check found warning signs",
   safe: "The automatic check found no strong warning signs",
 };
+const REVIEWED_HEADLINE: Record<Verdict, string> = {
+  phishing: "The help desk confirmed this report is phishing",
+  suspicious: "The help desk marked this report for more checking",
+  safe: "The help desk checked this report: not phishing",
+};
+const ACTION_LABEL: Record<Verdict, string> = { phishing: "Phishing", suspicious: "Needs more checking", safe: "Safe" };
+
+/** Before review: confirm the current verdict or change it. After: change it again. */
+export function reviewActions(current: Verdict, reviewed: boolean): AnalystView["actions"] {
+  const order: Verdict[] = ["phishing", "suspicious", "safe"];
+  return order
+    .filter((v) => !(reviewed && v === current))
+    .map((v) => ({ verdict: v, label: v === current ? `Confirm: ${ACTION_LABEL[v].toLowerCase()}` : `Change to ${ACTION_LABEL[v].toLowerCase()}` }));
+}
+
 const APPEARANCE: Record<Verdict, AnalystView["appearance"]> = { phishing: "removed", suspicious: "moved", safe: "success" };
 
 const STEPS: Record<Verdict, string[]> = {
@@ -77,16 +96,20 @@ export function analystView(
 ): AnalystView {
   if (!triage.found) {
     return opts.inScope
-      ? { state: "pending", headline: "Checking this report. The verdict usually lands within a minute.", reasons: [], nextSteps: [] }
-      : { state: "not-a-report", headline: "This isn't a phishing report, so the app hasn't checked it.", reasons: [], nextSteps: [] };
+      ? { state: "pending", headline: "Checking this report. The verdict usually lands within a minute.", reasons: [], nextSteps: [], actions: [] }
+      : { state: "not-a-report", headline: "This isn't a phishing report, so the app hasn't checked it.", reasons: [], nextSteps: [], actions: [] };
   }
   const t = triage.value;
   const view: AnalystView = {
     state: "triaged",
     verdict: t.verdict,
     appearance: APPEARANCE[t.verdict],
-    headline: HEADLINE[t.verdict],
-    confidenceText: `Heuristic confidence ${Math.round(t.confidence * 100)}%, checked by ${t.checkedBy}`,
+    headline: t.review ? REVIEWED_HEADLINE[t.verdict] : HEADLINE[t.verdict],
+    confidenceText: t.review
+      ? `The automatic check had rated it ${t.review.automaticVerdict} (heuristic confidence ${Math.round(t.confidence * 100)}%)`
+      : `Heuristic confidence ${Math.round(t.confidence * 100)}%, checked by ${t.checkedBy}`,
+    ...(t.review ? { reviewText: t.review.at } : {}),
+    actions: reviewActions(t.verdict, !!t.review),
     reasons: t.reasons,
     checkedText: t.triagedAt,
     nextSteps: [...STEPS[t.verdict], "Comments on this ticket keep the full audit trail."],

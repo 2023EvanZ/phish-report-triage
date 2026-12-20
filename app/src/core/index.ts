@@ -12,7 +12,7 @@ export { extractFeatures } from "./features";
 export type { FeatureOptions, LinkFeature, ReportFeatures, ReportReason } from "./features";
 export { parseReport, parseMailbox, extractLinks } from "./report";
 export type { ReportInput, ParsedReport, Mailbox } from "./report";
-export { rulesVerdict, topReasons, REASON_TEXT, RULES_PHISHING_SCORE, RULES_SUSPICIOUS_SCORE } from "./rules";
+export { rulesVerdict, topReasons, REASON_TEXT, REASON_PRIORITY, RULES_PHISHING_SCORE, RULES_SUSPICIOUS_SCORE } from "./rules";
 export { shouldEscalate, combine, DEFAULT_POLICY } from "./policy";
 export type { EscalationDecision, EscalationReason } from "./policy";
 export { redactReport, redactText, redactUrl } from "./redact";
