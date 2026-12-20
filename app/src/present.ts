@@ -169,8 +169,14 @@ const REPLY: Record<Verdict, string[]> = {
  * The public reply the reporter sees on the portal. Plain language, no evidence, no links
  * (the email's links must never become clickable on the ticket).
  */
-export function buildReporterReply(verdict: Verdict, opts: { duplicate?: boolean } = {}): Node {
-  const lines = [...REPLY[verdict]];
+export const NEED_CONTENT_REPLY = [
+  "Thanks for reporting this. We couldn't see the email itself in your request, so we can't check it yet.",
+  "Please reply here with the email pasted in (the sender, subject and text), or forward it to the help desk as an attachment.",
+  "Until then, don't click its links, open its attachments or reply to it. If you already did, say so here right away.",
+];
+
+export function buildReporterReply(verdict: Verdict, opts: { duplicate?: boolean; needsContent?: boolean } = {}): Node {
+  const lines = opts.needsContent ? [...NEED_CONTENT_REPLY] : [...REPLY[verdict]];
   if (opts.duplicate) lines.push("Other people reported the same email, and the help desk is handling the reports together.");
   return { type: "doc", version: 1, content: lines.map((l) => para(text(l))) };
 }

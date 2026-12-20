@@ -1,6 +1,7 @@
 // Day 8: hostile input. A reported email is written by an attacker, so every field may try
 // to talk to the model, break the prompt fence, bloat the ticket or stall the function.
 import { test } from "node:test";
+import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { combine, redactReport, shouldEscalate, triageWithRules } from "../src/core/index.ts";
 import { hasAiInstructions } from "../src/core/features.ts";
@@ -241,17 +242,8 @@ test("the request type is found by its shape, whatever the site's custom field i
   assert.equal(findRequestTypeName({ summary: "x", customfield_10099: null, labels: [] }), null);
 });
 
-test("the portal panel's display condition matches the same request types as triage", async () => {
-  const { readFileSync } = await import("node:fs");
+test("the portal panel has no display condition (it hid the panel everywhere on a live site)", () => {
   const manifest = readFileSync(new URL("../manifest.yml", import.meta.url), "utf8");
-  const list = manifest.match(/jiraExpression: ".*?\[(.*?)\]\.some/)?.[1];
-  assert.ok(list, "display condition present");
-  const needles = [...list.matchAll(/'([^']+)'/g)].map((m) => m[1]);
-  const shows = (name: string) => needles.some((n) => name.toLowerCase().includes(n));
-  for (const name of ["Report a suspicious email", "Report phishing", "Phishing report", "Suspicious message", "Report spam", "Report an email"]) {
-    assert.ok(shows(name) && REPORT_TYPE_RE.test(name), name);
-  }
-  for (const name of ["Get IT help", "Request a new laptop", "Report a broken printer", "Email access request"]) {
-    assert.ok(!shows(name) && !REPORT_TYPE_RE.test(name), name);
-  }
+  const panel = manifest.slice(manifest.indexOf("key: phish-check-panel"), manifest.indexOf("jira:issuePanel"));
+  assert.doesNotMatch(panel, /^\s*displayConditions:/m);
 });

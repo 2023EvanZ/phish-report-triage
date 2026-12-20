@@ -160,7 +160,7 @@ export async function processReport(
 
     if (config.reporterReply !== false) {
       try {
-        await jira.addPublicComment(issueKey, buildReporterReply(result.verdict, { duplicate: duplicateOf !== null }));
+        await jira.addPublicComment(issueKey, buildReporterReply(result.verdict, { duplicate: duplicateOf !== null, needsContent: features.reasons.includes("too-little-content") }));
       } catch (e) {
         warnings.push(`reporter reply: ${(e as Error).message}`);
       }

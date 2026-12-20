@@ -42,6 +42,15 @@ export function portalView(record: TriageRecord | null, campaign: Campaign | nul
     return { appearance: "information", title: "Checking your report", lines: ["This usually takes under a minute. Until then, don't click anything in the email."], othersReported: 0, pending: true };
   }
   const others = campaign ? Math.max(0, campaign.members.length - 1) : 0;
+  if (record.reasons.includes("too-little-content")) {
+    return {
+      appearance: "warning",
+      title: "We couldn't see the email",
+      lines: ["Reply below with the email pasted in (sender, subject and text) so the help desk can check it. Until then, don't click anything in it."],
+      othersReported: others,
+      pending: false,
+    };
+  }
   const view = VIEW[record.verdict];
   return { ...view, lines: [...view.lines], othersReported: others, pending: false };
 }

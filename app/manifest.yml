@@ -16,10 +16,9 @@ modules:
         function: portal-resolver
       unlicensedAccess:
         - customer
-      # Only on phishing-report request types (same names as REPORT_TYPE_RE in writeback.ts),
-      # so other requests in the help desk don't show an empty "Phish check" heading.
-      displayConditions:
-        jiraExpression: "customerRequest != null && ['phish', 'suspicious email', 'suspicious e-mail', 'suspicious message', 'suspicious link', 'report an email', 'report a email', 'report email', 'report spam', 'spam'].some(s => customerRequest.requestType.name.toLowerCase().includes(s))"
+      # No displayConditions: a jiraExpression on customerRequest.requestType.name hid the
+      # panel on every request (tested Dec 19). The resolver returns null outside phishing
+      # reports instead, so other requests show at most an empty heading.
   jira:issuePanel:
     - key: analyst-panel
       title: Phish check
