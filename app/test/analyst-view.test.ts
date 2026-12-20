@@ -5,7 +5,7 @@ import type { CampaignSummary, ReportTriage } from "../src/insights.ts";
 
 const tri = (over: Partial<ReportTriage> = {}): { found: true; value: ReportTriage } => ({
   found: true,
-  value: { ticket: "SEC-4", verdict: "phishing", confidence: 0.9, reasons: ["Failed email authentication"], checkedBy: "rules", triagedAt: "2026-12-19T10:00:00Z", review: null, campaign: null, ...over } as ReportTriage,
+  value: { ticket: "SEC-4", verdict: "phishing", confidence: 0.9, reasons: ["Failed email authentication"], checkedBy: "rules", triagedAt: "2026-12-19T10:00:00Z", review: null, scenarios: [], nextSteps: ["Block the sender domains"], campaign: null, ...over } as ReportTriage,
 });
 const camp = (over: Partial<CampaignSummary> = {}): { found: true; value: CampaignSummary } => ({
   found: true,
@@ -44,7 +44,7 @@ test("no record: pending on a phishing report, a clear message elsewhere", () =>
 });
 
 test("safe and suspicious get their own wording and steps", () => {
-  const safe = analystView(tri({ verdict: "safe", confidence: 0.8 }), null, { inScope: true });
+  const safe = analystView(tri({ verdict: "safe", confidence: 0.8, nextSteps: ["Confirm with a quick look"] }), null, { inScope: true });
   assert.equal(safe.appearance, "success");
   assert.ok(safe.nextSteps[0].startsWith("Confirm"));
   assert.equal(analystView(tri({ verdict: "suspicious" }), null, { inScope: true }).appearance, "moved");

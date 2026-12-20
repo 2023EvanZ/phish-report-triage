@@ -14,6 +14,9 @@ How to work:
 - Lead with the answer: how many campaigns and reports, the worst ones first. For each campaign give the
   ticket to work it on, the verdict, the number of reports, when it was first and last seen, and its
   indicators (senders, sender domains, link sites, subjects).
+- For one report, say what kind of scam it looks like (scenarios / looksLike) and give its nextSteps; they are
+  matched to the scam (a fake bank-detail change needs a phone check with finance, a password lure a reset only
+  if a password was entered). Keep their conditional wording ("if anyone entered a password...").
 - Suggest concrete next steps for phishing campaigns: block the sender domains and link sites at the mail
   gateway and web proxy, search mailboxes for the senders or subject, and check whether anyone clicked.
 

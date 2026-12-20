@@ -6,6 +6,7 @@
 
 import { triageWithRules, REASON_PRIORITY, REASON_TEXT } from "./core/index";
 import type { Verdict } from "./core/index";
+import { playbookFor } from "./playbooks";
 import { clip, defang } from "./present";
 
 /** Longer pastes are cut: a whole mailbox export isn't a phishing report. */
@@ -26,6 +27,8 @@ export interface EmailCheck {
     moreLinks?: number;
     attachments: string[];
   };
+  /** The kinds of scam the warning signs point to. */
+  looksLike: string[];
   nextSteps: string[];
   note: string;
 }
@@ -33,16 +36,6 @@ export interface EmailCheck {
 export type CheckEmailResult = { ok: true; value: EmailCheck } | { ok: false; message: string };
 
 const defangHost = (s: string) => s.replace(/\./g, "[.]");
-
-const STEPS: Record<Verdict, string[]> = {
-  phishing: [
-    "Don't click its links or open its attachments.",
-    "Block the sender domain and link sites at the mail gateway and web proxy, and search mailboxes for copies.",
-    "If someone already clicked or signed in, reset their password and revoke their sessions.",
-  ],
-  suspicious: ["Have a person review it before anyone acts on it: check the sender's real address and where the links go (without opening them)."],
-  safe: ["No strong warning signs. If it still feels off, check with the supposed sender through a channel you already know."],
-};
 
 export function checkEmail(raw: unknown, opts: { orgDomains?: string[] } = {}): CheckEmailResult {
   if (typeof raw !== "string" || raw.trim().length < MIN_EMAIL_CHARS) {
@@ -70,7 +63,10 @@ export function checkEmail(raw: unknown, opts: { orgDomains?: string[] } = {}): 
       confidence: rules.confidence,
       reasons: reasons.length ? reasons : ["No strong warning signs found"],
       evidence,
-      nextSteps: STEPS[rules.verdict],
+      ...(() => {
+        const pb = playbookFor(rules.verdict, f.reasons);
+        return { looksLike: pb.scenarios.map((s) => s.label), nextSteps: pb.steps };
+      })(),
       note:
         "Checked by rules only; nothing was stored and no ticket was created. Confidence is a heuristic, so have a person confirm before acting." +
         (cut ? ` Only the first ${MAX_EMAIL_CHARS.toLocaleString("en-US")} characters were checked.` : ""),

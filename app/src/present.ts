@@ -3,6 +3,7 @@
 // defanged (hxxps://evil[.]example) and never rendered as clickable links.
 
 import type { EscalationDecision, ReportFeatures, TriageResult, Verdict } from "./core/index";
+import { playbookFor } from "./playbooks";
 
 export const LABEL_PREFIX = "phish-triage-";
 export const ALL_LABELS = (["phishing", "suspicious", "safe"] as const).map((v) => `${LABEL_PREFIX}${v}`);
@@ -34,19 +35,6 @@ const TITLE: Record<Verdict, string> = {
 };
 
 const PANEL: Record<Verdict, "error" | "warning" | "success"> = { phishing: "error", suspicious: "warning", safe: "success" };
-
-const NEXT_STEP: Record<Verdict, string[]> = {
-  phishing: [
-    "Tell the reporter to delete the email and not click anything (if they did, reset their password and revoke sessions).",
-    "Block the sender domain and the link hosts listed below at the mail gateway and web proxy.",
-    "Search mailboxes for the same sender or subject and pull matching messages.",
-  ],
-  suspicious: [
-    "An analyst should review the evidence below before replying to the reporter.",
-    "Until then, the reporter should not click links or open attachments.",
-  ],
-  safe: ["No strong warning signs. Reply to the reporter that the email looks legitimate, and thank them for checking."],
-};
 
 /** hxxps://login[.]evil[.]example/path, safe to paste anywhere. */
 export function defang(url: string): string {
@@ -136,7 +124,9 @@ export function buildComment(result: TriageResult, f: ReportFeatures, details: C
   content.push(heading("Why"), bullets(result.reasons.map((r) => [text(r)])));
   const ev = evidence(f);
   if (ev.length) content.push(heading("Evidence"), bullets(ev));
-  content.push(heading("Next steps"), bullets(NEXT_STEP[result.verdict].map((s) => [text(s)])));
+  const playbook = playbookFor(result.verdict, f.reasons);
+  if (playbook.scenarios.length) content.push(para(text("Looks like: ", ["strong"]), text(playbook.scenarios.map((s) => s.label).join(", "))));
+  content.push(heading("Next steps"), bullets(playbook.steps.map((s) => [text(s)])));
   content.push(para(text(howChecked(details), ["em"])));
   return { type: "doc", version: 1, content };
 }

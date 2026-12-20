@@ -74,6 +74,7 @@ function App() {
         <Lozenge appearance={view.appearance} isBold>{view.verdict}</Lozenge>
       </Box>
       <Text><Strong>{view.headline}</Strong></Text>
+      {view.scenarioText ? <Text>{`Looks like: ${view.scenarioText}`}</Text> : null}
       <Text>{view.reviewText ? `${view.confidenceText}. Reviewed ${fmt(view.reviewText)}.` : `${view.confidenceText}, ${fmt(view.checkedText)}`}</Text>
 
       {view.reasons.length ? (

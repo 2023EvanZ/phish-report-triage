@@ -14,6 +14,8 @@ export interface AnalystView {
   confidenceText?: string;
   reasons: string[];
   checkedText?: string;
+  /** The kinds of scam the warning signs point to. */
+  scenarioText?: string;
   /** "Reviewed by the help desk ..." once an agent confirmed or changed the verdict. */
   reviewText?: string;
   /** Review buttons to offer: the verdicts an agent can set from here. */
@@ -51,19 +53,6 @@ export function reviewActions(current: Verdict, reviewed: boolean): AnalystView[
 }
 
 const APPEARANCE: Record<Verdict, AnalystView["appearance"]> = { phishing: "removed", suspicious: "moved", safe: "success" };
-
-const STEPS: Record<Verdict, string[]> = {
-  phishing: [
-    "Block the sender domains and link sites at the mail gateway and web proxy.",
-    "Search mailboxes for the sender or subject and remove copies.",
-    "Ask the reporter whether they clicked, signed in or opened an attachment; if so, reset their password and revoke sessions.",
-  ],
-  suspicious: [
-    "Review the email: check the sender's real address and where the links go (don't open them).",
-    "If it is phishing, block the sender and link sites, then set the priority up.",
-  ],
-  safe: ["Confirm with a quick look, then resolve and thank the reporter."],
-};
 
 const MAX_TICKETS_SHOWN = 15;
 
@@ -112,7 +101,8 @@ export function analystView(
     actions: reviewActions(t.verdict, !!t.review),
     reasons: t.reasons,
     checkedText: t.triagedAt,
-    nextSteps: [...STEPS[t.verdict], "Comments on this ticket keep the full audit trail."],
+    ...(t.scenarios.length ? { scenarioText: t.scenarios.join(" · ") } : {}),
+    nextSteps: [...t.nextSteps, "Comments on this ticket keep the full audit trail."],
   };
   if (campaign?.found && campaign.value.tickets.length > 0 && (campaign.value.reports > 1 || !campaign.value.complete)) {
     view.campaign = campaignView(campaign.value);

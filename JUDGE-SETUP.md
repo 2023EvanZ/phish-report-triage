@@ -35,6 +35,8 @@ Within about a minute:
 - **In the agent view:** open the **Phish check** panel on the ticket (the app button under the title). It shows the verdict, the reasons, the campaign with its defanged indicators, and next steps. An internal comment keeps the same verdict as an audit trail. The ticket gets the `phish-triage-phishing` label and High priority; the app only ever raises priority, never lowers it.
 - **Review it:** at the bottom of the panel, click **Change to safe** (or **Confirm: phishing**). The label changes, an internal comment names you, and the reporter's portal panel now says the help desk checked the email. Only people who can edit the ticket can do this.
 
+- **Review queue:** open **Apps → Phish review queue** in Jira. Your report is listed until someone reviews it; after you click **Confirm: phishing** in the panel and refresh, it drops off. Each row says what kind of scam it looks like (for sample A, "Password or code theft"), and the panel's next steps match it.
+
 ## 5. Report it again
 
 Raise a second request with the same email, ideally as another customer. It is:

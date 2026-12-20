@@ -7,6 +7,7 @@
 import type { Campaign } from "./core/campaign";
 import { REASON_TEXT } from "./core/index";
 import type { ReportReason, Verdict } from "./core/index";
+import { playbookFor } from "./playbooks";
 import { defang } from "./present";
 import type { TriageRecord } from "./writeback";
 
@@ -173,6 +174,10 @@ export interface ReportTriage {
   reasons: string[];
   checkedBy: "rules" | "rules and model";
   triagedAt: string;
+  /** The kinds of scam the warning signs point to, e.g. "Payment or bank-detail fraud". */
+  scenarios: string[];
+  /** Response steps matched to the verdict and the scenarios. */
+  nextSteps: string[];
   /** Present when an agent confirmed or changed the verdict; `automaticVerdict` is what the rules said. */
   review: { automaticVerdict: Verdict; at: string } | null;
   /** Counts only reports the user can open; `complete` says whether that is all of them. */
@@ -199,6 +204,10 @@ export async function reportTriage(src: InsightsSource, canSee: AccessCheck, raw
       checkedBy: record.modelUsed ? "rules and model" : "rules",
       triagedAt: record.at,
       review: record.review ?? null,
+      ...(() => {
+        const pb = playbookFor(record.verdict, record.reasons);
+        return { scenarios: pb.scenarios.map((s) => s.label), nextSteps: pb.steps };
+      })(),
       campaign:
         campaign && campaign.members.length > 1
           ? { ticket: visible.has(campaign.primaryKey) ? campaign.primaryKey : key, reports: seen.length, complete: seen.length === campaign.members.length }
