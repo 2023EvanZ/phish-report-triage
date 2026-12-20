@@ -28,6 +28,7 @@ export interface EscalationDecision {
 
 export function shouldEscalate(features: ReportFeatures, config: PolicyConfig = DEFAULT_POLICY): EscalationDecision {
   if (features.reasons.includes("ai-instructions")) return { escalate: false, reason: "ai-instructions" };
+  if (features.reasons.includes("too-little-content")) return { escalate: false, reason: "no-signals" }; // a model can't judge an email it can't see
   const positive = features.reasons.filter((r) => r !== "verified-internal" && r !== "contact-pressure");
   if (features.score >= config.confidentPhishingScore && positive.length >= config.minStrongReasons) {
     return { escalate: false, reason: "confident-phishing" };

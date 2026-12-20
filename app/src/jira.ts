@@ -14,6 +14,8 @@ export interface IssueSnapshot {
   /** The JSM request type's name ("Report a suspicious email"), when the issue has one. */
   requestTypeName?: string | null;
   issueTypeName?: string;
+  /** Current priority name, when the project uses priorities. */
+  priorityName?: string | null;
 }
 
 /**
@@ -65,7 +67,7 @@ export const forgeJira: JiraClient = {
     await check("getIssue", res);
     const body = (await res.json()) as {
       key: string;
-      fields: { summary?: string; description?: unknown; labels?: string[]; project?: { key?: string; projectTypeKey?: string }; issuetype?: { name?: string } } & Record<string, unknown>;
+      fields: { summary?: string; description?: unknown; labels?: string[]; project?: { key?: string; projectTypeKey?: string }; issuetype?: { name?: string }; priority?: { name?: string } | null } & Record<string, unknown>;
     };
     return {
       key: body.key,
@@ -76,6 +78,7 @@ export const forgeJira: JiraClient = {
       labels: body.fields.labels ?? [],
       requestTypeName: findRequestTypeName(body.fields),
       issueTypeName: body.fields.issuetype?.name ?? "",
+      priorityName: body.fields.priority?.name ?? null,
     };
   },
 

@@ -59,4 +59,5 @@ export async function triage(event: AsyncEvent<TriageJob>): Promise<void> {
 
 export { portalHandler } from "./resolvers";
 export { adminHandler } from "./admin-resolver";
+export { analystHandler } from "./analyst-resolver";
 export { listCampaignsAction, getCampaignAction, getReportTriageAction } from "./rovo";

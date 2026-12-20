@@ -11,6 +11,22 @@ export const labelFor = (v: Verdict) => `${LABEL_PREFIX}${v}`;
 /** Priority to set per verdict; null leaves the ticket's priority alone. */
 export const PRIORITY_FOR: Record<Verdict, string | null> = { phishing: "High", suspicious: "Medium", safe: null };
 
+const PRIORITY_RANK: Record<string, number> = {
+  blocker: 5, critical: 5, highest: 5, urgent: 5, p1: 5,
+  high: 4, major: 4, p2: 4,
+  medium: 3, normal: 3, p3: 3,
+  low: 2, minor: 2, p4: 2,
+  lowest: 1, trivial: 1, p5: 1,
+};
+
+/** Only ever raise priority: a ticket someone already set to Critical stays Critical. */
+export function shouldSetPriority(current: string | null | undefined, target: string): boolean {
+  if (!current) return true;
+  const cur = PRIORITY_RANK[current.trim().toLowerCase()];
+  if (cur === undefined) return false; // a custom scheme we can't rank: leave it to people
+  return cur < (PRIORITY_RANK[target.toLowerCase()] ?? 0);
+}
+
 const TITLE: Record<Verdict, string> = {
   phishing: "Phishing",
   suspicious: "Suspicious: needs a person to check",

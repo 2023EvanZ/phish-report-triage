@@ -32,6 +32,7 @@ export type ReportReason =
   | "callback-scam"
   | "contact-pressure"
   | "ai-instructions"
+  | "too-little-content"
   | "verified-internal";
 
 export interface LinkFeature {
@@ -274,6 +275,10 @@ export function extractFeatures(input: ReportInput, opts: FeatureOptions = {}): 
   if (text.urgencyHits.length) add("urgency-language", Math.min(text.urgencyHits.length, 3));
   for (const p of text.scamPatterns) add(p, 3);
   if (text.contactPressure) add("contact-pressure", 0);
+  // Nothing to judge (an empty request, or only "see attached"): a person has to look.
+  // "Safe, 80%" would be false reassurance for an email nobody has seen.
+  if (!from && parsed.links.length === 0 && parsed.attachments.length === 0 && parsed.body.replace(/\s+/g, " ").trim().length < 40) add("too-little-content", 4);
+
   const aiInstructions = hasAiInstructions(`${haystack}\n${input.text.slice(0, 64_000)}\n${from?.displayName ?? ""}\n${parsed.links.map((l) => l.text).join("\n")}`);
   if (aiInstructions) add("ai-instructions", 4);
 

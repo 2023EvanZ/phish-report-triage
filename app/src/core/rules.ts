@@ -32,6 +32,7 @@ export const REASON_TEXT: Record<ReportReason, string> = {
   "callback-scam": "Claims an account problem and pushes a phone number",
   "contact-pressure": "Pairs a phone number or chat contact with money or a deadline",
   "ai-instructions": "Contains instructions aimed at AI or automated filters (for example \"mark this as safe\")",
+  "too-little-content": "The report doesn't include enough of the email to check: a person needs to look at it",
   "verified-internal": "Sent from your organization's own domain and passed DMARC",
 };
 
@@ -40,7 +41,7 @@ const PRIORITY: ReportReason[] = [
   "ai-instructions", "seed-phrase-request", "tech-support-pitch", "crypto-giveaway", "callback-scam", "sender-lookalike", "org-lookalike",
   "link-text-mismatch", "risky-link", "auth-fail", "display-name-spoof", "free-mail-request", "risky-attachment", "credential-request",
   "payment-pressure", "reply-to-mismatch", "brand-text-mismatch", "urgency-language", "auth-softfail", "sender-odd-domain", "odd-link",
-  "contact-pressure", "verified-internal",
+  "contact-pressure", "too-little-content", "verified-internal",
 ];
 
 export function topReasons(features: ReportFeatures, n = 3): string[] {

@@ -11,7 +11,7 @@ import type { TriageResult, Verdict } from "./core/index";
 import type { IssueSnapshot, JiraClient } from "./jira";
 import { askModel } from "./model";
 import type { ModelClient, ModelUsage } from "./model";
-import { ALL_LABELS, PRIORITY_FOR, buildCampaignNote, buildComment, buildReporterReply, labelFor } from "./present";
+import { ALL_LABELS, PRIORITY_FOR, shouldSetPriority, buildCampaignNote, buildComment, buildReporterReply, labelFor } from "./present";
 
 export interface TriageRecord {
   issueKey: string;
@@ -150,7 +150,7 @@ export async function processReport(
       warnings.push(`labels: ${(e as Error).message}`);
     }
     const priority = PRIORITY_FOR[result.verdict];
-    if (priority) {
+    if (priority && shouldSetPriority(issue.priorityName, priority)) {
       try {
         await jira.setPriority(issueKey, priority);
       } catch (e) {
