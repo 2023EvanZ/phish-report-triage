@@ -83,6 +83,6 @@ When an employee raises **Report a suspicious email** on the Jira Service Manage
 ## What's next
 
 - Turn on model escalation for the grey zone, and add model and hybrid rows to the eval.
-- Let analysts correct a verdict from the ticket, and feed corrections back into the eval set.
+- Feed analyst reviews back into the eval set, so the rules are measured against real decisions.
 - Use Teamwork Graph to link campaigns to the affected users and assets.
 - Ingest reports from the email channel directly (.eml attachments), not only pasted text.
