@@ -6,7 +6,8 @@ import Resolver from "@forge/resolver";
 import { forgeJira } from "./jira";
 import { portalView } from "./portal-view";
 import { readTriage } from "./store";
-import { inScope, readConfig } from "./writeback";
+import { effectiveConfig } from "./settings";
+import { inScope } from "./writeback";
 
 const resolver = new Resolver();
 
@@ -18,7 +19,7 @@ resolver.define("getPortalView", async ({ context }) => {
   // same help desk (a laptop request) the panel stays empty.
   if (!record) {
     const issue = await forgeJira.getIssue(key);
-    if (!issue || !inScope(issue, readConfig(process.env))) return null;
+    if (!issue || !inScope(issue, await effectiveConfig())) return null;
   }
   return portalView(record, campaign);
 });

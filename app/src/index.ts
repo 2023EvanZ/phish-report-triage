@@ -3,7 +3,8 @@ import { forgeJira } from "./jira";
 import { modelEnabled } from "./model";
 import type { ModelClient } from "./model";
 import { forgeCampaigns, forgeStore } from "./store";
-import { processReport, readConfig } from "./writeback";
+import { effectiveConfig } from "./settings";
+import { processReport } from "./writeback";
 
 const queue = new Queue({ key: "triage-queue" });
 
@@ -46,7 +47,7 @@ async function loadModel(): Promise<ModelClient | null> {
 export async function triage(event: AsyncEvent<TriageJob>): Promise<void> {
   const { issueKey } = event.body;
   const model = await loadModel();
-  const outcome = await processReport(issueKey, { jira: forgeJira, store: forgeStore, config: readConfig(process.env), model, campaigns: forgeCampaigns });
+  const outcome = await processReport(issueKey, { jira: forgeJira, store: forgeStore, config: await effectiveConfig(), model, campaigns: forgeCampaigns });
   console.log(
     JSON.stringify(
       outcome.status === "done"
@@ -57,4 +58,5 @@ export async function triage(event: AsyncEvent<TriageJob>): Promise<void> {
 }
 
 export { portalHandler } from "./resolvers";
+export { adminHandler } from "./admin-resolver";
 export { listCampaignsAction, getCampaignAction, getReportTriageAction } from "./rovo";

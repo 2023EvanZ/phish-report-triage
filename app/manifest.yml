@@ -20,6 +20,13 @@ modules:
       # so other requests in the help desk don't show an empty "Phish check" heading.
       displayConditions:
         jiraExpression: "customerRequest != null && ['phish', 'suspicious email', 'suspicious e-mail', 'suspicious message', 'suspicious link', 'report an email', 'report a email', 'report email', 'report spam', 'spam'].some(s => customerRequest.requestType.name.toLowerCase().includes(s))"
+  jira:adminPage:
+    - key: triage-settings
+      title: Phish Report Triage
+      resource: admin-page
+      render: native
+      resolver:
+        function: admin-resolver
   rovo:agent:
     - key: phish-triage-analyst
       name: Phish Triage Analyst
@@ -92,6 +99,8 @@ modules:
       timeoutSeconds: 120
     - key: portal-resolver
       handler: index.portalHandler
+    - key: admin-resolver
+      handler: index.adminHandler
     - key: list-campaigns-fn
       handler: index.listCampaignsAction
     - key: get-campaign-fn
@@ -101,6 +110,8 @@ modules:
 resources:
   - key: portal-panel
     path: src/frontend/portal.tsx
+  - key: admin-page
+    path: src/frontend/admin.tsx
   - key: agent-prompt
     path: prompts
 app:
