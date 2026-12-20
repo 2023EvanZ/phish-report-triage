@@ -42,6 +42,14 @@ export interface JiraClient {
   linkDuplicate(duplicateKey: string, originalKey: string): Promise<void>;
   /** Moves the issue to a done-category status. False if no transition without a screen exists. */
   resolve(key: string): Promise<boolean>;
+  /** Whether this app already posted its verdict comment (checked only when resuming a crashed attempt). */
+  hasTriageComment?(key: string): Promise<boolean>;
+}
+
+/** The verdict comment is the app's own comment that opens with the "Phish Report Triage:" panel. */
+export function isTriageComment(c: { author?: { accountType?: string }; body?: { content?: { type?: string }[] } }): boolean {
+  const first = c.body?.content?.[0];
+  return c.author?.accountType === "app" && first?.type === "panel" && JSON.stringify(first).includes("Phish Report Triage: ");
 }
 
 export class JiraError extends Error {
@@ -134,6 +142,13 @@ export const forgeJira: JiraClient = {
     let res = await link("Duplicate");
     if (res.status === 404 || res.status === 400) res = await link("Relates"); // site without the Duplicate type
     await check("linkDuplicate", res);
+  },
+
+  async hasTriageComment(key) {
+    const res = await api.asApp().requestJira(route`/rest/api/3/issue/${key}/comment?orderBy=-created&maxResults=50`, { headers: { Accept: "application/json" } });
+    await check("getComments", res);
+    const { comments = [] } = (await res.json()) as { comments?: Parameters<typeof isTriageComment>[0][] };
+    return comments.some(isTriageComment);
   },
 
   async resolve(key) {

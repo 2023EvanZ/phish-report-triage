@@ -1,10 +1,12 @@
 // TriageStore on Forge KVS. The claim uses FAIL_IF_EXISTS, so two deliveries of the same
-// event can't both process an issue.
+// event can't both start an issue; the claim then holds the report's progress, so a retry
+// resumes where the last attempt stopped.
 
 import { createHash } from "node:crypto";
 import kvs from "@forge/kvs";
 import { joinCampaign } from "./core/campaign";
 import type { Campaign, CampaignKv } from "./core/campaign";
+import { decideBegin, freshProgress } from "./writeback";
 import type { CampaignStore, TriageRecord, TriageStore } from "./writeback";
 
 const claimKey = (k: string) => `claim:${k}`;
@@ -16,22 +18,32 @@ export function isKeyExists(e: unknown): boolean {
   return err?.responseDetails?.status === 409 || /exist|conflict/i.test(err?.code ?? "") || /already exists/i.test(err?.message ?? "");
 }
 
+const CLAIM_TTL = { ttl: { value: 30, unit: "DAYS" } } as const;
+
 export const forgeStore: TriageStore = {
-  async claim(issueKey) {
+  async begin(issueKey, now, { retry }) {
+    const fresh = freshProgress(now);
     try {
-      await kvs.set(claimKey(issueKey), { at: new Date().toISOString() }, { keyPolicy: "FAIL_IF_EXISTS", ttl: { value: 30, unit: "DAYS" } });
-      return true;
+      await kvs.set(claimKey(issueKey), fresh, { keyPolicy: "FAIL_IF_EXISTS", ...CLAIM_TTL });
+      return { kind: "new", progress: fresh };
     } catch (e) {
-      if (isKeyExists(e)) return false;
-      throw e; // any other storage failure: let the queue retry
+      if (!isKeyExists(e)) throw e; // any other storage failure: let the queue retry
     }
+    // Events for one site run one at a time (the queue's concurrency key), so this read and
+    // the write below can't interleave with another attempt.
+    const decision = decideBegin(await kvs.get(claimKey(issueKey)), now, retry);
+    if (decision.kind === "resume") await kvs.set(claimKey(issueKey), decision.progress, CLAIM_TTL);
+    return decision;
+  },
+  async checkpoint(issueKey, progress) {
+    await kvs.set(claimKey(issueKey), progress, CLAIM_TTL);
   },
   async release(issueKey) {
     await kvs.delete(claimKey(issueKey));
   },
   async save(record: TriageRecord) {
     // Kept 30 days, like campaigns and claims (the privacy policy promises it).
-    await kvs.set(recordKey(record.issueKey), record, { ttl: { value: 30, unit: "DAYS" } });
+    await kvs.set(recordKey(record.issueKey), record, CLAIM_TTL);
   },
 };
 

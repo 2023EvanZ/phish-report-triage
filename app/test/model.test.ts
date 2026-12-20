@@ -4,7 +4,8 @@ import { redactReport, triageWithRules } from "../src/core/index.ts";
 import { buildUserPrompt, interpretModelOutput, SYSTEM_PROMPT } from "../src/core/prompt.ts";
 import { askModel, modelEnabled, type ModelClient } from "../src/model.ts";
 import type { IssueSnapshot, JiraClient } from "../src/jira.ts";
-import { processReport, type TriageRecord, type TriageStore } from "../src/writeback.ts";
+import { processReport } from "../src/writeback.ts";
+import { memoryTriageStore } from "../src/memory-store.ts";
 
 // Grey zone: free-mail "CEO" asking for gift cards. Rules score 6 => suspicious, escalate.
 const GREY = [
@@ -47,13 +48,7 @@ function harness(text: string) {
     linkDuplicate: async () => {},
     resolve: async () => true,
   };
-  const records: TriageRecord[] = [];
-  const claims = new Set<string>();
-  const store: TriageStore = {
-    claim: async (k) => (claims.has(k) ? false : (claims.add(k), true)),
-    release: async (k) => void claims.delete(k),
-    save: async (r) => void records.push(r),
-  };
+  const { store, records } = memoryTriageStore();
   return { jira, store, comments, records, config: { orgDomains: ["acme.com"], projectKeys: [] } };
 }
 

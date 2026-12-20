@@ -40,7 +40,7 @@ When an employee raises **Report a suspicious email** on the Jira Service Manage
 
 ## How I built it
 
-- **All on Forge.** A Jira trigger pushes each new issue onto a Forge Events queue, so triage is never limited by the trigger's short timeout. A consumer function does the work.
+- **All on Forge.** A Jira trigger pushes each new issue onto a Forge Events queue, so triage is never limited by the trigger's short timeout. A consumer function does the work. Each report's progress is saved after every write, so a rate limit, a Jira outage or a crashed attempt is retried without posting anything twice. Reports run one at a time per site, so simultaneous copies of one email still form one campaign.
   - Verdicts and campaigns live in Forge KVS with a 30-day TTL.
   - The portal panel, the agent's issue panel and the admin page are UI Kit. The portal panel uses `unlicensedAccess` for customers, and the admin page re-checks Jira admin permission on the server.
   - Rovo actions and `rovo:mcp` share handlers.
@@ -73,7 +73,7 @@ When an employee raises **Report a suspicious email** on the Jira Service Manage
 
 - With rules alone, the help desk gets a verdict with evidence within a minute, at no running cost, and the email never leaves Atlassian.
 - Campaign grouping turns thirty tickets into one to work, plus twenty-nine reporters who get an answer straight away.
-- 185 unit tests, including adversarial, fuzz and permission-leak tests, and an honest eval with a blind held-out set.
+- 197 unit tests, including adversarial, fuzz and permission-leak tests, and an honest eval with a blind held-out set.
 
 ## What I learned
 

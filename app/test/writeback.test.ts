@@ -1,8 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import type { IssueSnapshot, JiraClient } from "../src/jira.ts";
+import { JiraError, type IssueSnapshot, type JiraClient } from "../src/jira.ts";
 import { ALL_LABELS, buildComment, defang } from "../src/present.ts";
-import { processReport, readConfig, type TriageRecord, type TriageStore } from "../src/writeback.ts";
+import { processReport, readConfig } from "../src/writeback.ts";
+import { memoryTriageStore } from "../src/memory-store.ts";
 import { triageWithRules } from "../src/core/index.ts";
 
 const PHISH_TEXT = [
@@ -28,16 +29,7 @@ function fakeJira(issue: IssueSnapshot | null, fail: Partial<Record<keyof JiraCl
   return { jira, calls };
 }
 
-function memoryStore() {
-  const claims = new Set<string>();
-  const records: TriageRecord[] = [];
-  const store: TriageStore = {
-    claim: async (k) => (claims.has(k) ? false : (claims.add(k), true)),
-    release: async (k) => void claims.delete(k),
-    save: async (r) => void records.push(r),
-  };
-  return { store, claims, records };
-}
+const memoryStore = memoryTriageStore;
 
 const issue = (over: Partial<IssueSnapshot> = {}): IssueSnapshot => ({
   key: "SEC-1", summary: "Phishing?", description: doc(PHISH_TEXT), projectKey: "SEC", projectTypeKey: "service_desk", requestTypeName: "Report a suspicious email", labels: [], ...over,
@@ -63,7 +55,7 @@ test("a second delivery of the same event does nothing", async () => {
   const { store } = memoryStore();
   await processReport("SEC-1", { jira, store, config: CONFIG });
   const again = await processReport("SEC-1", { jira, store, config: CONFIG });
-  assert.deepEqual(again, { status: "skipped", reason: "already-claimed" });
+  assert.deepEqual(again, { status: "skipped", reason: "already-done" });
   assert.equal(calls.filter((c) => c.op === "addInternalComment").length, 1);
 });
 
@@ -77,31 +69,44 @@ test("issues outside Jira Service Management, or outside configured projects, ar
   assert.deepEqual(out, { status: "skipped", reason: "out-of-scope" });
 });
 
-test("a failure before the comment releases the claim so the queue can retry", async () => {
-  const { jira } = fakeJira(issue(), { addInternalComment: new Error("HTTP 500") });
-  const { store, claims } = memoryStore();
-  await assert.rejects(processReport("SEC-1", { jira, store, config: CONFIG }), /HTTP 500/);
-  assert.equal(claims.has("SEC-1"), false);
+test("a temporary comment failure asks for a retry, and the retry posts it once", async () => {
+  const { jira, calls } = fakeJira(issue(), { addInternalComment: new Error("HTTP 500") });
+  const { store, records } = memoryStore();
+  const out = await processReport("SEC-1", { jira, store, config: CONFIG, now: NOW });
+  assert.equal(out.status, "retry");
+  assert.equal(records.length, 0);
+  // The other steps went ahead; the retry only does what's left.
+  const ok = fakeJira(issue());
+  const again = await processReport("SEC-1", { jira: ok.jira, store, config: CONFIG, now: NOW, retry: true });
+  assert.equal(again.status, "done");
+  assert.deepEqual(ok.calls.map((c) => c.op), ["getIssue", "addInternalComment"]);
+  assert.equal(calls.filter((c) => c.op === "addPublicComment").length, 1);
 });
 
 test("label or priority failures are warnings: the verdict is already on the ticket", async () => {
-  const { jira } = fakeJira(issue(), { setPriority: new Error("priority not found") });
-  const { store, claims } = memoryStore();
+  const { jira } = fakeJira(issue(), { setPriority: new JiraError("setPriority", 400, "priority not found") });
+  const { store, progress } = memoryStore();
   const out = await processReport("SEC-1", { jira, store, config: CONFIG });
   assert.equal(out.status, "done");
   assert.match((out as { warnings: string[] }).warnings[0], /priority not found/);
-  assert.equal(claims.has("SEC-1"), true);
+  assert.equal((progress.get("SEC-1") as { status: string }).status, "done");
 });
 
-test("a storage failure after commenting keeps the claim (no second comment on retry)", async () => {
-  const { jira } = fakeJira(issue());
-  const { store, claims } = memoryStore();
+test("a storage failure after commenting is retried without a second comment", async () => {
+  const { jira, calls } = fakeJira(issue());
+  const { store, records } = memoryStore();
+  const save = store.save;
   store.save = async () => {
     throw new Error("kvs down");
   };
-  const out = await processReport("SEC-1", { jira, store, config: CONFIG });
-  assert.equal(out.status, "done");
-  assert.equal(claims.has("SEC-1"), true);
+  const out = await processReport("SEC-1", { jira, store, config: CONFIG, now: NOW });
+  assert.equal(out.status, "retry");
+  store.save = save;
+  const again = await processReport("SEC-1", { jira, store, config: CONFIG, now: NOW, retry: true });
+  assert.equal(again.status, "done");
+  assert.equal(records.length, 1);
+  assert.equal(calls.filter((c) => c.op === "addInternalComment").length, 1);
+  assert.equal(calls.filter((c) => c.op === "addPublicComment").length, 1);
 });
 
 test("safe verdicts don't touch priority", async () => {

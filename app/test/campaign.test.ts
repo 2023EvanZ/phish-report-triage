@@ -4,7 +4,8 @@ import { campaignKeys, joinCampaign, normalizeSubject, type CampaignKv } from ".
 import { extractFeatures } from "../src/core/index.ts";
 import type { IssueSnapshot, JiraClient } from "../src/jira.ts";
 import { buildReporterReply } from "../src/present.ts";
-import { processReport, type CampaignStore, type TriageRecord, type TriageStore } from "../src/writeback.ts";
+import { processReport, type CampaignStore } from "../src/writeback.ts";
+import { memoryTriageStore } from "../src/memory-store.ts";
 
 const OPTS = { orgDomains: ["acme.com"] };
 
@@ -101,13 +102,7 @@ function setup(config: Record<string, unknown> = {}) {
     linkDuplicate: rec("linkDuplicate"),
     resolve: async (...args) => (calls.push({ op: "resolve", args }), true),
   };
-  const claims = new Set<string>();
-  const records: TriageRecord[] = [];
-  const store: TriageStore = {
-    claim: async (k) => (claims.has(k) ? false : (claims.add(k), true)),
-    release: async (k) => void claims.delete(k),
-    save: async (r) => void records.push(r),
-  };
+  const { store, records } = memoryTriageStore();
   const { kv } = memoryKv();
   const campaigns: CampaignStore = { join: (k, keys, now) => joinCampaign(kv, id, k, keys, now) };
   const add = (key: string, text: string) => issues.set(key, { key, summary: "Suspicious email", description: doc(text), projectKey: "SEC", projectTypeKey: "service_desk", requestTypeName: "Report a suspicious email", labels: [] });
