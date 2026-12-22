@@ -22,7 +22,7 @@ modules:
   jira:issuePanel:
     - key: analyst-panel
       title: Phish check
-      icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
+      icon: resource:app-icons;phish-check.svg
       resource: analyst-panel
       render: native
       resolver:
@@ -30,7 +30,7 @@ modules:
   jira:globalPage:
     - key: review-queue
       title: Phish review queue
-      icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
+      icon: resource:app-icons;phish-check.svg
       resource: queue-page
       render: native
       resolver:
@@ -155,6 +155,8 @@ resources:
     path: src/frontend/queue.tsx
   - key: agent-prompt
     path: prompts
+  - key: app-icons
+    path: icons
 app:
   id: ari:cloud:ecosystem::app/bbf70d86-1695-4a38-b754-2d459f5c7089
   rovo:
