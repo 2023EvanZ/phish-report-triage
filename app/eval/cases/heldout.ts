@@ -1,5 +1,5 @@
 // HELD-OUT SET 1: SPENT on 2026-12-12. Scored once (rules: 4/6 flagged, 0/6 false alarms,
-// see eval/results/*-rules-held-out.md); the org-lookalike rule was then added after
+// see eval/README.md); the org-lookalike rule was then added after
 // seeing its two misses, so these cases now count as development data. Use heldout2.ts.
 //
 // Originally frozen 2026-12-12, written before the rules were run on any eval case.

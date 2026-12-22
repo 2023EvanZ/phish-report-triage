@@ -1,5 +1,5 @@
 // The only file that imports @forge/llm. Calling it needs the `llm` module in manifest.yml,
-// which is deliberately absent until billing is approved (see PLAN.md, day 5).
+// which is deliberately absent because it is billed per call.
 
 import { chat } from "@forge/llm";
 import { DEFAULT_MODEL } from "./model";

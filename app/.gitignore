@@ -1,2 +1,4 @@
 node_modules/
 .env
+# Reports saved by eval/run.ts --write
+eval/results/
