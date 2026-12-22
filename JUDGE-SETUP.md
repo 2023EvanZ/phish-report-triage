@@ -12,7 +12,15 @@ Open the install link: [install Phish Report Triage](https://developer.atlassian
 
 ## 2. Set your email domain (30 seconds)
 
-As a Jira admin, open **Jira settings (gear) → Apps → Phish Report Triage** in the sidebar. Enter your organization's email domain (for the samples, use `acme.com`) and save.
+**Start here: [open your Atlassian home](https://home.atlassian.com)**, sign in with the account that is a Jira admin on the site you just installed the app on, and open Jira there. Stay signed in with that account for the rest of this guide.
+
+To go straight to the app's settings page, replace `YOUR-SITE` in this address with your site's name:
+
+```
+https://YOUR-SITE.atlassian.net/jira/settings/apps/bbf70d86-1695-4a38-b754-2d459f5c7089/710bb705-b04a-45ec-b8d4-3af05dd0b6a5
+```
+
+Or, from Jira, open **Jira settings (gear) → Apps → Phish Report Triage** in the sidebar. Enter your organization's email domain (for the samples, use `acme.com`) and save.
 
 With a domain set, the check counts mail from it as internal and flags lookalikes such as `acme-c0rp.com`. The same page has toggles for the reporter reply and for closing duplicates, and an optional list of projects to check. Settings take effect for the next report, with no redeploy.
 
