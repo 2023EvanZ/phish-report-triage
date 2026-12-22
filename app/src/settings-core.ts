@@ -3,7 +3,8 @@
 // no org domain. Stored settings win over the environment; unset fields fall back to it.
 // Pure (no Forge imports) so it can be tested directly.
 
-import { registrableDomain } from "./core/vendor/domains";
+import { FREE_MAIL } from "./core/features";
+import { isSharedSuffix, registrableDomain } from "./core/vendor/domains";
 import type { TriageConfig } from "./writeback";
 
 export interface StoredSettings {
@@ -20,6 +21,13 @@ export const MAX_PROJECTS = 50;
 // A registrable-looking hostname: labels of letters, digits and hyphens, at least one dot.
 const DOMAIN_RE = /^(?=.{3,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,62}$/;
 const PROJECT_RE = /^[A-Z][A-Z0-9_]{0,9}$/;
+
+// Hosts that give every customer a subdomain. Trusting one would trust all its customers.
+const SHARED_HOSTS = new Set([
+  "onmicrosoft.com", "sharepoint.com", "github.io", "gitlab.io", "atlassian.net", "zendesk.com", "freshdesk.com", "myshopify.com",
+  "wordpress.com", "blogspot.com", "wixsite.com", "weebly.com", "squarespace.com", "web.app", "firebaseapp.com", "netlify.app",
+  "vercel.app", "pages.dev", "workers.dev", "herokuapp.com", "azurewebsites.net", "windows.net", "cloudfront.net", "amazonaws.com", "slack.com", "notion.site",
+]);
 
 export interface ValidationResult {
   settings: StoredSettings;
@@ -45,6 +53,10 @@ export function validateSettings(input: unknown): ValidationResult {
     }
     // The engine compares registrable domains, so mail.acme.com is stored as acme.com.
     const reg = registrableDomain(clean) || clean;
+    if (FREE_MAIL.has(reg) || SHARED_HOSTS.has(reg) || isSharedSuffix(reg)) {
+      errors.push(`"${reg}" is shared by many people or organizations, so it can't be trusted as yours`);
+      continue;
+    }
     if (!domains.includes(reg)) domains.push(reg);
   }
   if (domains.length > MAX_DOMAINS) errors.push(`At most ${MAX_DOMAINS} domains`);

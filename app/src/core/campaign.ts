@@ -45,7 +45,9 @@ export function campaignKeys(f: ReportFeatures): string[] {
       keys.add(`site:${l.registrableDomain || l.host}`);
     }
   }
-  const subject = normalizeSubject(f.subject);
+  // Never the reporter's own summary: two people typing "Is this email phishing or real?" about
+  // different emails would be linked as duplicates.
+  const subject = f.subjectFromEmail ? normalizeSubject(f.subject) : "";
   if (subject.length >= MIN_SUBJECT_CHARS) keys.add(`subject:${subject}`);
   return [...keys];
 }

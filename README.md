@@ -80,13 +80,16 @@ The rules are tuned to flag widely and to say "phishing" outright only on overwh
 
 ## Security tests
 
-214 unit tests. [app/test/hardening.test.ts](app/test/hardening.test.ts), [fuzz.test.ts](app/test/fuzz.test.ts) and [insights.test.ts](app/test/insights.test.ts) cover:
+267 unit tests. [app/test/hardening.test.ts](app/test/hardening.test.ts), [realworld.test.ts](app/test/realworld.test.ts), [fuzz.test.ts](app/test/fuzz.test.ts) and [insights.test.ts](app/test/insights.test.ts) cover:
 - seven prompt-injection phrasings, including ones hidden in the subject, display name and link text
 - five ways of escaping the prompt fence
 - malformed and hostile model output
 - caps on how much sender text reaches the ticket and Rovo
 - validation of Rovo inputs
-- pathological inputs that once took 3.5 s and now take under 35 ms
+- 16 kinds of worst-case input at the 64,000-character limit, two of which once hung the checker, each now well under a second
+- emails as they really get pasted: header tables, "> " quoting, bold labels, headers in six other languages, defanged links
+- links rewritten by Outlook Safe Links, Proofpoint or Google's redirect are judged by their real destination, read from the address without opening it
+- shared domains (gmail.com, onmicrosoft.com, github.io) can't be saved as the company's own
 - request-type scoping
 - a forged "internal sender, DMARC pass" header can't turn an injection attempt into a "safe" verdict
 - 2,000 generated malformed emails (broken addresses, bidi and control characters, junk headers) never crash triage
@@ -95,6 +98,7 @@ The rules are tuned to flag widely and to say "phishing" outright only on overwh
 - a pasted email in Rovo chat can't talk its way to "safe", and nothing in the answer is clickable
 - only someone who can edit the ticket can review its verdict; the audit comment is written before anything changes, and no account ID is stored
 - authentication results are labelled "as written in the pasted headers, not verified", because anyone can type them
+- a duplicate is only closed once it's linked to the first ticket
 - retries, crashes and duplicate events never post a comment twice or leave a report stuck on "Checking"
 - response steps are conditional ("if anyone entered a password...") and never claim a compromise happened
 - answers say when the 200-ticket access check or the campaign listing was cut short, instead of silently dropping data

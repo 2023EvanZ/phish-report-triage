@@ -45,7 +45,7 @@ const SCENARIO_STEPS: Record<Scenario, string> = {
 
 const LEAD: Record<Verdict, string[]> = {
   phishing: [
-    "Block the sender domains and link sites at the mail gateway and web proxy.",
+    "Block the sender and the link sites at the mail gateway and web proxy. Block the whole sender domain only if it isn't a shared service such as gmail.com.",
     "Search mailboxes for the sender or subject and remove copies.",
   ],
   suspicious: ["Review the email before replying: check the sender's real address and where the links go (without opening them)."],

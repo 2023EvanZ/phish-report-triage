@@ -6,7 +6,7 @@
 import { BRANDS, brandOwnsHost, registrableDomain } from "./vendor/domains";
 import { hasCallbackScript, textSignals, urlSignals } from "./vendor/signals";
 import type { TextSignals, UrlSignals } from "./vendor/signals";
-import { parseReport } from "./report";
+import { normalizePaste, parseReport } from "./report";
 import type { AuthResults, Mailbox, ReportInput } from "./report";
 
 export type ReportReason =
@@ -52,6 +52,8 @@ export interface LinkFeature {
 
 export interface ReportFeatures {
   subject: string;
+  /** False when the email had no subject and `subject` is the reporter's own summary. */
+  subjectFromEmail: boolean;
   from: Mailbox | null;
   replyTo: Mailbox | null;
   auth: AuthResults;
@@ -97,7 +99,7 @@ export function hasAiInstructions(text: string): boolean {
   return AI_INSTRUCTION_RE.some((r) => r.test(text));
 }
 
-const FREE_MAIL = new Set([
+export const FREE_MAIL: ReadonlySet<string> = new Set([
   "gmail.com", "googlemail.com", "outlook.com", "hotmail.com", "live.com", "msn.com", "yahoo.com", "ymail.com",
   "aol.com", "icloud.com", "me.com", "proton.me", "protonmail.com", "gmx.com", "gmx.net", "mail.com", "yandex.com",
   "yandex.ru", "zoho.com", "qq.com", "163.com",
@@ -124,7 +126,8 @@ const PAYMENT_RE: RegExp[] = [
   /\b(wire|bank) transfer\b/i,
   /\b(change|update)d?\b(?:[^.!?\n]){0,30}\b(bank|banking|payment|direct deposit|remittance) (details|information|account)\b/i,
   /\b(invoice|payment)\b(?:[^.!?\n]){0,40}\b(overdue|past due|outstanding|unpaid|final notice)\b/i,
-  /\b(are you available|quick favou?r|are you at your desk)\b/i,
+  // The opener of gift-card and fake-boss scams, but not "are you available for lunch / on Tuesday".
+  /\b(are you available(?!\s+(for\s+(an?\s+)?(quick\s+)?(lunch|coffee|dinner|breakfast|drinks?|call|chat|meeting|interview|catch[- ]?up)|on\s+(the\s+)?(\d|mon|tue|wed|thu|fri|sat|sun)|tomorrow|next\s|this\s+(week|mon|tue|wed|thu|fri|sat|sun)|to\s+(meet|talk|chat|join)))|quick favou?r|are you at your desk)\b/i,
 ];
 
 const DOMAIN_IN_TEXT_RE = /\b((?:[a-z0-9-]{1,63}\.){1,10}[a-z]{2,63})\b/gi;
@@ -162,6 +165,8 @@ function lookalikeReadings(s: string): string[] {
 /** A host that carries the org's name, or an imitation of it, but isn't one of its domains (acme-helpdesk.net, acme-c0rp.com). */
 function looksLikeOrg(host: string, orgDomains: string[]): boolean {
   if (!host || isOrgHost(host, orgDomains)) return false;
+  // acme.com.evil.example: the real domain, used as a subdomain of someone else's site.
+  if (orgDomains.some((d) => `.${host}`.includes(`.${d.toLowerCase()}.`))) return true;
   const readings = lookalikeReadings(registrableDomain(host));
   return orgTokens(orgDomains).some((t) => readings.some((r) => r.includes(t)));
 }
@@ -286,7 +291,7 @@ export function extractFeatures(input: ReportInput, opts: FeatureOptions = {}): 
   // "Safe, 80%" would be false reassurance for an email nobody has seen.
   if (!from && parsed.links.length === 0 && parsed.attachments.length === 0 && parsed.body.replace(/\s+/g, " ").trim().length < 40) add("too-little-content", 4);
 
-  const aiInstructions = hasAiInstructions(`${haystack}\n${input.text.slice(0, 64_000)}\n${from?.displayName ?? ""}\n${parsed.links.map((l) => l.text).join("\n")}`);
+  const aiInstructions = hasAiInstructions(`${haystack}\n${normalizePaste(input.text.slice(0, 64_000))}\n${from?.displayName ?? ""}\n${parsed.links.map((l) => l.text).join("\n")}`);
   if (aiInstructions) add("ai-instructions", 4);
 
   // A message from the organization's own domain that passed DMARC is very unlikely to be
@@ -297,6 +302,7 @@ export function extractFeatures(input: ReportInput, opts: FeatureOptions = {}): 
 
   return {
     subject: parsed.subject,
+    subjectFromEmail: parsed.subjectFromEmail,
     from,
     replyTo: parsed.replyTo,
     auth: parsed.auth,

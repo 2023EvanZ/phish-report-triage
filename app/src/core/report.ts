@@ -38,6 +38,8 @@ export interface LinkDescriptor {
 
 export interface ParsedReport {
   subject: string;
+  /** The subject came from the email itself, not from what the reporter typed as a summary. */
+  subjectFromEmail: boolean;
   from: Mailbox | null;
   replyTo: Mailbox | null;
   returnPath: Mailbox | null;
@@ -58,7 +60,10 @@ const MAILBOX_RE = /^\s*(?:"?([^"<]*?)"?\s*)?<\s*([^<>\s]+@[^<>\s]+)\s*>\s*$|^\s
 export function parseMailbox(raw: string | undefined): Mailbox | null {
   if (!raw) return null;
   // "<<a@b>>": brackets the paste kept plus the ones added back for a mailto link.
-  const clean = raw.trim().replace(/<\s*<([^<>]*)>\s*>/g, "<$1>");
+  // Runs of spaces are collapsed and very long values cut (keeping the end, where the address
+  // is): the pattern below backtracks badly, and one crafted line could stall the whole queue.
+  const flat = raw.replace(/\s+/g, " ").trim();
+  const clean = (flat.length > 1000 ? flat.slice(0, 300) + flat.slice(-700) : flat).replace(/<\s*<([^<>]*)>\s*>/g, "<$1>");
   // '"Name" a@b.example': some editors drop the angle brackets. The last address is the real one.
   const m = clean.match(MAILBOX_RE) ?? clean.replace(/\s([^\s<>"]+@[^\s<>"]+)$/, " <$1>").match(MAILBOX_RE);
   if (!m) return null;
@@ -109,11 +114,11 @@ function authValue(headers: Map<string, string>, mech: "spf" | "dkim" | "dmarc")
 
 const URL_RE = /\bhttps?:\/\/[^\s<>"'()\]]+[^\s<>"'()\].,;:!?]/gi;
 const MD_LINK_RE = /\[([^\]]{1,200})\]\((https?:\/\/[^\s)]+)\)/gi;
-const HTML_LINK_RE = /<a\b[^>]*\bhref\s*=\s*["']([^"']+)["'][^>]*>([\s\S]{0,300}?)<\/a>/gi;
+const HTML_LINK_RE = /<a\b[^<>]{0,2000}?\bhref\s*=\s*["']([^"'<>]{1,4000})["'][^<>]{0,2000}>([\s\S]{0,300}?)<\/a>/gi;
 // Outlook/Gmail plain-text style: "Verify now <https://evil.example/x>".
-const ANGLE_LINK_RE = /([^\n<>]{1,80}?)\s*<(https?:\/\/[^\s>]+)>/gi;
+const ANGLE_LINK_RE = /([^\n<>]{1,80}?)\s{0,10}<(https?:\/\/[^\s>]+)>/gi;
 
-const stripTags = (s: string) => s.replace(/<[^>]+>/g, " ").replace(/&nbsp;/gi, " ").replace(/&amp;/gi, "&").replace(/\s+/g, " ").trim();
+const stripTags = (s: string) => s.replace(/<[^<>]+>/g, " ").replace(/&nbsp;/gi, " ").replace(/&amp;/gi, "&").replace(/\s+/g, " ").trim();
 
 // Jira turns bare hostnames in pasted text into links, including the ones in mail-server
 // headers ("mx.example.com", "smtp.mailfrom=evil.example"). Those aren't links in the email.
@@ -131,6 +136,48 @@ function dropHeaderAutolinks(text: string): string {
         label.trim().toLowerCase() === target.toLowerCase() && (header || /^[^/?#]*=/.test(target)) ? label : whole);
     })
     .join("\n");
+}
+
+/**
+ * Mail security tools rewrite links to pass through their own site (Outlook Safe Links,
+ * Proofpoint), and scammers hide behind Google's redirect. The real destination is written in
+ * the address itself, so it can be read without opening anything. Unreadable: left as it is.
+ */
+export function unwrapLink(href: string): string {
+  let current = href;
+  for (let i = 0; i < 3; i++) {
+    let next: string | null = null;
+    try {
+      const u = new URL(current);
+      const host = u.hostname.toLowerCase();
+      if (host.endsWith(".safelinks.protection.outlook.com")) next = u.searchParams.get("url");
+      else if (host === "urldefense.com" || host === "urldefense.proofpoint.com") {
+        const v2 = u.pathname.startsWith("/v2/") ? u.searchParams.get("u") : null;
+        next = v2 ? decodeURIComponent(v2.replace(/-/g, "%").replace(/_/g, "/")) : (current.match(/\/v3\/__(https?:\/\/.+?)__;/i)?.[1] ?? null);
+      } else if (/^(www\.)?google\.com$/.test(host) && u.pathname === "/url") next = u.searchParams.get("q") ?? u.searchParams.get("url");
+      if (!next || !/^https?:\/\//i.test(next)) return current;
+      new URL(next);
+    } catch {
+      return current;
+    }
+    current = next;
+  }
+  return current;
+}
+
+/**
+ * Undoes what pasting, forwarding and careful reporters do to an email: "> " quoting, bold
+ * header labels, invisible characters inside words, and defanged links (hxxps://evil[.]com).
+ */
+export function normalizePaste(text: string): string {
+  return text
+    .replace(/[ \t\u00A0]{20,}/g, " ")
+    .replace(/[\u00AD\u200B-\u200D\u2060\uFEFF]/g, "")
+    .replace(/^[ \t]*(?:>[ \t]?)+/gm, "")
+    .replace(/^[ \t]*\*{1,2}([A-Za-z][A-Za-z-]{1,40})(?::\*{1,2}|\*{1,2}:)/gm, "$1:")
+    .replace(/\[:\]\/\//g, "://")
+    .replace(/\bhxxp(s?):\/\//gi, "http$1://")
+    .replace(/(?<=[a-z0-9])(?:\[\.\]|\(\.\)|\[dot\])(?=[a-z0-9])/gi, ".");
 }
 
 export function extractLinks(raw: string): LinkDescriptor[] {
@@ -162,7 +209,7 @@ export function extractLinks(raw: string): LinkDescriptor[] {
   for (const m of rest.matchAll(URL_RE)) {
     if (!labelled.has(m[0])) add(m[0], "");
   }
-  return out;
+  return out.map((l) => ({ ...l, href: unwrapLink(l.href) }));
 }
 
 const ATTACHMENT_RE = /\b[\w ()\-.]{1,80}?\.(html?|shtml|svg|iso|img|vhd|exe|scr|js|vbs|hta|lnk|bat|cmd|msi|one|docm|xlsm|pptm|zip|rar|7z|pdf|docx?|xlsx?)\b/gi;
@@ -193,18 +240,29 @@ function bodyText(text: string): string {
   );
 }
 
+// "From" and "Subject" in the header block other-language mail clients write when forwarding.
+const FROM_ALIASES = ["von", "de", "da", "van", "fra"];
+const SUBJECT_ALIASES = ["betreff", "asunto", "objet", "oggetto", "assunto", "onderwerp"];
+
 export function parseReport(raw: ReportInput): ParsedReport {
   const input: ReportInput = {
     ...raw,
-    text: (raw.text ?? "").slice(0, MAX_INPUT_CHARS),
+    text: normalizePaste((raw.text ?? "").slice(0, MAX_INPUT_CHARS)),
     subject: raw.subject?.slice(0, 1000),
     summary: raw.summary?.slice(0, 1000),
     sender: raw.sender?.slice(0, 500),
   };
   const headers = readHeaders(input.text);
-  const from = parseMailbox(input.sender) ?? parseMailbox(headers.get("from"));
+  let from = parseMailbox(input.sender) ?? parseMailbox(headers.get("from"));
+  let subject = input.subject ?? headers.get("subject");
+  if (!from) {
+    // Only when the value really is an address: "De:" also starts ordinary sentences.
+    from = FROM_ALIASES.map((a) => parseMailbox(headers.get(a))).find((m) => m !== null) ?? null;
+    if (from) subject ??= SUBJECT_ALIASES.map((a) => headers.get(a)).find((v) => v !== undefined);
+  }
   return {
-    subject: (input.subject ?? headers.get("subject") ?? input.summary ?? "").trim(),
+    subject: (subject ?? input.summary ?? "").trim(),
+    subjectFromEmail: subject !== undefined,
     from,
     replyTo: parseMailbox(headers.get("reply-to")),
     returnPath: parseMailbox(headers.get("return-path")),

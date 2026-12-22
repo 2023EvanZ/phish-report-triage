@@ -12,6 +12,20 @@ interface AdfNode {
 
 const BLOCKS = new Set(["paragraph", "heading", "blockquote", "listItem", "codeBlock", "tableRow", "panel", "rule"]);
 
+const linkHref = (n: AdfNode): unknown => (n.type === "text" ? n.marks?.find((m) => m.type === "link")?.attrs?.href : undefined);
+
+/** Bold or colour inside a link splits it into several text nodes; join them so its whole label is read. */
+function joinLinkText(nodes: AdfNode[]): AdfNode[] {
+  const out: AdfNode[] = [];
+  for (const n of nodes) {
+    const prev = out[out.length - 1];
+    const href = linkHref(n);
+    if (prev && typeof href === "string" && linkHref(prev) === href) out[out.length - 1] = { ...prev, text: `${prev.text ?? ""}${n.text ?? ""}` };
+    else out.push(n);
+  }
+  return out;
+}
+
 function walk(node: AdfNode, out: string[]): void {
   if (node.type === "text" && typeof node.text === "string") {
     const link = node.marks?.find((m) => m.type === "link");
@@ -40,7 +54,20 @@ function walk(node: AdfNode, out: string[]): void {
     out.push(node.attrs.text);
     return;
   }
-  for (const child of node.content ?? []) walk(child, out);
+  // Mail clients paste headers as a table: "From:" in one cell, the address in the next. Keep
+  // them on one line, or the sender can't be read. Other tables keep their own line breaks.
+  if (node.type === "tableRow" && (node.content?.length ?? 0) >= 2) {
+    const cells = (node.content ?? []).map((cell) => {
+      const inner: string[] = [];
+      walk(cell, inner);
+      return inner.join("").trim();
+    });
+    if (/^[^\n:]{1,40}:$/.test(cells[0])) {
+      out.push(`${cells.join(" ").replace(/\n+/g, " ")}\n`);
+      return;
+    }
+  }
+  for (const child of joinLinkText(node.content ?? [])) walk(child, out);
   if (BLOCKS.has(node.type)) out.push("\n");
 }
 

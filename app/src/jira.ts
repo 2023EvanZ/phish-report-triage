@@ -2,6 +2,7 @@
 // a fake. The Forge implementation acts as the app (asApp), not as the reporter.
 
 import api, { route } from "@forge/api";
+import { REPLY_OPENING } from "./present";
 
 export interface IssueSnapshot {
   key: string;
@@ -44,12 +45,20 @@ export interface JiraClient {
   resolve(key: string): Promise<boolean>;
   /** Whether this app already posted its verdict comment (checked only when resuming a crashed attempt). */
   hasTriageComment?(key: string): Promise<boolean>;
+  /** Whether this app already replied to the reporter (checked only when resuming a crashed attempt). */
+  hasReporterReply?(key: string): Promise<boolean>;
 }
 
 /** The verdict comment is the app's own comment that opens with the "Phish Report Triage:" panel. */
 export function isTriageComment(c: { author?: { accountType?: string }; body?: { content?: { type?: string }[] } }): boolean {
   const first = c.body?.content?.[0];
   return c.author?.accountType === "app" && first?.type === "panel" && JSON.stringify(first).includes("Phish Report Triage: ");
+}
+
+/** The reporter's reply is the app's own public comment that opens with "Thanks for reporting this." */
+export function isReporterReply(c: { author?: { accountType?: string }; jsdPublic?: boolean; body?: { content?: { type?: string }[] } }): boolean {
+  const first = c.body?.content?.[0];
+  return c.author?.accountType === "app" && c.jsdPublic !== false && first?.type === "paragraph" && JSON.stringify(first).includes(REPLY_OPENING);
 }
 
 export class JiraError extends Error {
@@ -67,6 +76,14 @@ async function check(op: string, res: { ok: boolean; status: number; text(): Pro
 }
 
 const JSON_HEADERS = { Accept: "application/json", "Content-Type": "application/json" };
+
+type JiraComment = Parameters<typeof isTriageComment>[0] & Parameters<typeof isReporterReply>[0];
+
+async function recentComments(key: string): Promise<JiraComment[]> {
+  const res = await api.asApp().requestJira(route`/rest/api/3/issue/${key}/comment?orderBy=-created&maxResults=50`, { headers: { Accept: "application/json" } });
+  await check("getComments", res);
+  return ((await res.json()) as { comments?: JiraComment[] }).comments ?? [];
+}
 
 export const forgeJira: JiraClient = {
   async getIssue(key) {
@@ -145,10 +162,11 @@ export const forgeJira: JiraClient = {
   },
 
   async hasTriageComment(key) {
-    const res = await api.asApp().requestJira(route`/rest/api/3/issue/${key}/comment?orderBy=-created&maxResults=50`, { headers: { Accept: "application/json" } });
-    await check("getComments", res);
-    const { comments = [] } = (await res.json()) as { comments?: Parameters<typeof isTriageComment>[0][] };
-    return comments.some(isTriageComment);
+    return (await recentComments(key)).some(isTriageComment);
+  },
+
+  async hasReporterReply(key) {
+    return (await recentComments(key)).some(isReporterReply);
   },
 
   async resolve(key) {

@@ -74,7 +74,7 @@ When an employee raises **Report a suspicious email** on the Jira Service Manage
 
 - With rules alone, the help desk gets a verdict with evidence within a minute, at no running cost, and the email never leaves Atlassian.
 - Campaign grouping turns thirty tickets into one to work, plus twenty-nine reporters who get an answer straight away.
-- 214 unit tests, including adversarial, fuzz and permission-leak tests, and an honest eval with a blind held-out set.
+- 267 unit tests, including adversarial, fuzz and permission-leak tests, and an honest eval with a blind held-out set.
 
 ## What I learned
 

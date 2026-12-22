@@ -95,18 +95,25 @@ export interface CampaignInfo {
   size: number;
 }
 
+const projectOf = (key: string) => key.replace(/-\d+$/, "");
+/** Tickets in another project may be hidden from this ticket's readers, so comments don't name them. */
+const otherProject = (a: string, b: string) => a !== "" && b !== "" && projectOf(a) !== projectOf(b);
+
 function campaignLine(issueKey: string, c: CampaignInfo): Node {
+  if (otherProject(issueKey, c.primaryKey)) {
+    return para(text("Campaign: ", ["strong"]), text("this email was first reported in another project. If you can open that ticket, it's under this ticket's linked work items."));
+  }
   if (c.primaryKey === issueKey) {
     return para(text("Campaign: ", ["strong"]), text(c.size > 1 ? `first of ${c.size} matching reports; later ones are linked to this ticket.` : "first report of this email; matching reports will be linked here."));
   }
   return para(text("Campaign: ", ["strong"]), text(`${c.size} matching reports so far. Work it on `), text(c.primaryKey, ["strong"]), text(", the first report; this ticket is linked to it."));
 }
 
-function howChecked(d: CheckDetails): string {
+function howChecked(d: CheckDetails, noEmail: boolean): string {
   if (d.modelUsed) return "Checked by rules, then by a model on a redacted summary (names, email addresses and long numbers removed).";
   if (d.escalation.reason === "confident-phishing") return "Checked by rules only: the evidence was overwhelming. Nothing left Atlassian.";
   if (d.escalation.reason === "ai-instructions") return "Checked by rules only: the email contains instructions aimed at AI or automated filters, so it was never shown to a model. Nothing left Atlassian.";
-  if (d.escalation.reason === "no-signals") return "Checked by rules only: nothing in the report to analyze. Nothing left Atlassian.";
+  if (d.escalation.reason === "no-signals" && noEmail) return "Checked by rules only: nothing in the report to analyze. Nothing left Atlassian.";
   return d.modelUnavailable
     ? "Checked by rules only; the model was unavailable, so this is the rules' verdict. Nothing left Atlassian."
     : "Checked by rules only. Nothing left Atlassian.";
@@ -127,13 +134,16 @@ export function buildComment(result: TriageResult, f: ReportFeatures, details: C
   const playbook = playbookFor(result.verdict, f.reasons);
   if (playbook.scenarios.length) content.push(para(text("Looks like: ", ["strong"]), text(playbook.scenarios.map((s) => s.label).join(", "))));
   content.push(heading("Next steps"), bullets(playbook.steps.map((s) => [text(s)])));
-  content.push(para(text(howChecked(details), ["em"])));
+  content.push(para(text(howChecked(details, f.reasons.includes("too-little-content")), ["em"])));
   return { type: "doc", version: 1, content };
 }
 
 /** Internal note on the campaign's first ticket when another matching report arrives. */
-export function buildCampaignNote(newKey: string, size: number): Node {
-  return { type: "doc", version: 1, content: [para(text("Phish Report Triage: ", ["strong"]), text("another report of this email arrived: "), text(newKey, ["strong"]), text(` (${size} reports so far). It is linked to this ticket.`))] };
+export function buildCampaignNote(newKey: string, size: number, opts: { primaryKey?: string; linked?: boolean } = {}): Node {
+  if (otherProject(newKey, opts.primaryKey ?? "")) {
+    return { type: "doc", version: 1, content: [para(text("Phish Report Triage: ", ["strong"]), text("another report of this email arrived in another project."))] };
+  }
+  return { type: "doc", version: 1, content: [para(text("Phish Report Triage: ", ["strong"]), text("another report of this email arrived: "), text(newKey, ["strong"]), text(` (${size} reports so far).${opts.linked === false ? "" : " It is linked to this ticket."}`))] };
 }
 
 // ---------------------------------------------------------------- reporter reply
@@ -164,6 +174,9 @@ export const NEED_CONTENT_REPLY = [
   "Please reply here with the email pasted in (the sender, subject and text), or forward it to the help desk as an attachment.",
   "Until then, don't click its links, open its attachments or reply to it. If you already did, say so here right away.",
 ];
+
+/** How every reporter reply opens; also how the app recognizes one it already sent. */
+export const REPLY_OPENING = "Thanks for reporting this.";
 
 export function buildReporterReply(verdict: Verdict, opts: { duplicate?: boolean; needsContent?: boolean } = {}): Node {
   const lines = opts.needsContent ? [...NEED_CONTENT_REPLY] : [...REPLY[verdict]];

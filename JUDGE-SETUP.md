@@ -37,7 +37,7 @@ Enter only domains your organization really owns; separate several with commas. 
 
 The app only handles requests whose request type looks like a phishing report. Every other request in the same help desk is left alone.
 
-1. In Jira's left sidebar, under **Spaces**, open a service space. If you don't have one, create one from the **IT service management** template.
+1. In Jira's left sidebar, under **Spaces**, open a service space. If you don't have one (a brand-new site doesn't), open `https://YOUR-SITE.atlassian.net/jira/create-project`, choose **Basic IT service management** and click **Use template**. Give it any name and click **Create space**. Do this in Jira, not Confluence: Confluence has "spaces" too, but they're a different thing.
 2. Hover over the space's name in the sidebar, click **…** and open **Space settings**. Then go to **Request management → Request types** and pick a group, such as **Incidents** or **Service requests**.
 3. Click **Create request type → Create blank**.
 4. Set **Name** to **Report a suspicious email**. (Any name containing "phishing", "suspicious email", "suspicious message", "report an email" or "spam" also works.) Choose a **Portal group**, such as **General**, so customers can see it. Click **Add to space**.
@@ -69,7 +69,7 @@ The app only handles requests whose request type looks like a phishing report. E
 ## 5. Report it again
 
 Send sample A again as a second request. To make it come from someone else, pick another customer under **Raise this request on behalf of**; using the same account also works.
-- The new ticket is linked to the first one as a duplicate.
+- The new ticket is linked to the first one as a duplicate. To check, open it with **View work item** and look for **Linked work items** below the description.
 - The first ticket gets an internal comment saying another report arrived ("2 reports so far").
 - The new request's panel says 1 other person reported the same email. It counts reports, so it says this even if you sent both.
 
@@ -82,7 +82,9 @@ Send each of these as a new request:
 
 ## 7. Ask Rovo (optional)
 
-Open one of the tickets and click **Ask Rovo** at the top right. Click the arrow next to the name **Rovo**, search for "Phish" and choose **Phish Triage Analyst**. Then ask:
+Open one of the tickets and click **Ask Rovo** at the top right. If there's no **Ask Rovo** button, Rovo chat isn't switched on for your site (new free developer sites may not have it), so skip this step; nothing else needs it.
+
+Click the arrow next to the name **Rovo**, search for "Phish" and choose **Phish Triage Analyst**. Then ask:
 - *What phishing campaigns hit us this week?*
 - *Explain the triage on this ticket.*
 - *Is this phishing?* followed by sample A pasted in. The agent checks it on the spot: verdict, reasons, defanged evidence and next steps. Nothing is stored and no ticket is raised.

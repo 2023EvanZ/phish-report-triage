@@ -12,6 +12,15 @@ const MULTI_PART_SUFFIXES = new Set([
   "com.br", "com.cn", "com.mx", "com.sg", "com.tr", "com.hk",
 ]);
 
+// Added in this app: country domains outside the list above (acme.co.il, acme.com.ar) follow the
+// same pattern. Without this, a company there would be read as the whole of "co.il".
+const COUNTRY_SUFFIX_RE = /^(co|com|net|org|edu|gov|ac)\.[a-z]{2}$/;
+
+/** A suffix anyone can register under ("co.uk", "com.ar"), so not one organization's domain. */
+export function isSharedSuffix(domain: string): boolean {
+  return MULTI_PART_SUFFIXES.has(domain) || COUNTRY_SUFFIX_RE.test(domain);
+}
+
 export function isIpHost(host: string): boolean {
   // URL.hostname gives IPv6 in brackets, e.g. "[::1]".
   return /^\d{1,3}(\.\d{1,3}){3}$/.test(host) || host.startsWith("[");
@@ -38,7 +47,7 @@ export function registrableDomain(hostname: string): string {
   const labels = host.split(".");
   if (labels.length <= 2) return host;
   const lastTwo = labels.slice(-2).join(".");
-  return MULTI_PART_SUFFIXES.has(lastTwo) ? labels.slice(-3).join(".") : lastTwo;
+  return isSharedSuffix(lastTwo) ? labels.slice(-3).join(".") : lastTwo;
 }
 
 export function hostMatches(host: string, domain: string): boolean {

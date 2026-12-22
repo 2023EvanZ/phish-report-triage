@@ -268,12 +268,20 @@ export async function processReport(
   const priority = PRIORITY_FOR[result.verdict];
   if (priority && shouldSetPriority(issue.priorityName, priority)) await step("priority", () => jira.setPriority(issueKey, priority));
   if (config.reporterReply !== false) {
-    await step("reply", () => jira.addPublicComment(issueKey, buildReporterReply(result.verdict, { duplicate: duplicateOf !== null, needsContent: features.reasons.includes("too-little-content") })));
+    await step("reply", async () => {
+      // Same as the verdict comment: a crash after posting mustn't send the reporter a second reply.
+      if (begun.kind === "resume" && jira.hasReporterReply && (await jira.hasReporterReply(issueKey))) return;
+      await jira.addPublicComment(issueKey, buildReporterReply(result.verdict, { duplicate: duplicateOf !== null, needsContent: features.reasons.includes("too-little-content") }));
+    });
   }
   if (campaign && duplicateOf) {
     await step("link", () => jira.linkDuplicate(issueKey, duplicateOf));
-    await step("note", () => jira.addInternalComment(duplicateOf, buildCampaignNote(issueKey, campaign.size)));
-    if (config.autoResolveDuplicates) {
+    // Closing a duplicate nothing points to would lose the report, so the link comes first: if it
+    // will be retried, so will these; if it failed for good, the ticket stays open.
+    if (!p.done.includes("link")) return retryLater(pending);
+    const linked = !p.warnings.some((w) => w.startsWith("link: "));
+    await step("note", () => jira.addInternalComment(duplicateOf, buildCampaignNote(issueKey, campaign.size, { primaryKey: duplicateOf, linked })));
+    if (config.autoResolveDuplicates && linked) {
       await step("resolve", async () => {
         if (!(await jira.resolve(issueKey))) p.warnings.push("resolve: no done transition without a screen");
       });
