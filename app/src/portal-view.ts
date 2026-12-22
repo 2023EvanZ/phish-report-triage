@@ -24,7 +24,6 @@ const VIEW: Record<Verdict, Omit<PortalView, "othersReported" | "pending">> = {
     title: "This email is very likely phishing",
     lines: [
       "Delete it, and don't click its links, open its attachments or reply.",
-      "If you already clicked, entered your password or opened an attachment, add a comment on this request right away.",
     ],
   },
   suspicious: {
@@ -46,7 +45,6 @@ const REVIEWED: Record<Verdict, Omit<PortalView, "othersReported" | "pending">> 
     title: "The help desk confirmed this email is phishing",
     lines: [
       "Delete it, and don't click its links, open its attachments or reply.",
-      "If you already clicked, entered your password or opened an attachment, add a comment on this request right away.",
     ],
   },
   suspicious: {

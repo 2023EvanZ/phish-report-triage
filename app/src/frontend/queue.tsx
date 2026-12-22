@@ -28,7 +28,7 @@ function Table({ items, withReason }: { items: QueueItem[]; withReason: boolean 
         cells: [
           { key: "ticket", content: <Link href={`/browse/${it.key}`}>{it.key}</Link> },
           { key: "verdict", content: <Lozenge appearance={APPEARANCE[it.verdict]}>{it.verdict}</Lozenge> },
-          { key: "summary", content: `${it.summary}${it.inCampaign ? " (campaign)" : ""}` },
+          { key: "summary", content: it.inCampaign ? <Inline space="space.100" shouldWrap><Text>{it.summary}</Text><Lozenge appearance="inprogress">campaign</Lozenge></Inline> : it.summary },
           ...(withReason ? [{ key: "why", content: it.looksLike ? `${it.looksLike}: ${it.reason}` : it.reason }] : []),
           { key: "age", content: ago(it.triagedAt) },
         ],

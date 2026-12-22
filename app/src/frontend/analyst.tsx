@@ -1,12 +1,14 @@
 import React, { useEffect, useState } from "react";
-import ForgeReconciler, { Box, Button, Heading, Inline, Lozenge, SectionMessage, Spinner, Stack, Text, Strong } from "@forge/react";
+import ForgeReconciler, { Box, Button, DynamicTable, Heading, Inline, Link, List, ListItem, SectionMessage, Spinner, Stack, Strong, Text } from "@forge/react";
 import { invoke } from "@forge/bridge";
 import type { AnalystView } from "../analyst-view";
 
 const POLL_MS = 5000;
 const MAX_POLLS = 24;
 
-const fmt = (iso?: string) => (iso ? new Date(iso).toLocaleString() : "");
+// In the viewer's own timezone, and says which one: "Dec 21, 2:12 PM PST".
+const fmt = (iso?: string) =>
+  iso ? new Date(iso).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short" }) : "";
 
 function App() {
   const [view, setView] = useState<AnalystView | null | undefined>(undefined);
@@ -68,60 +70,66 @@ function App() {
     );
   }
 
+  const c = view.campaign;
+  const campaignRows = c
+    ? [
+        { key: "tickets", label: "Tickets", content: <Inline space="space.100" shouldWrap>{c.tickets.map((k) => <Link key={k} href={`/browse/${k}`}>{k}</Link>)}</Inline> },
+        ...(c.firstSeen ? [{ key: "seen", label: "Seen", content: <Text>{`First ${fmt(c.firstSeen)}, latest ${fmt(c.lastSeen)}`}</Text> }] : []),
+        ...c.indicators.map((g) => ({ key: g.label, label: g.label, content: <Text>{g.values.join(", ")}</Text> })),
+      ]
+    : [];
+
   return (
     <Stack space="space.200">
-      <Box>
-        <Lozenge appearance={view.appearance} isBold>{view.verdict}</Lozenge>
-      </Box>
-      <Text><Strong>{view.headline}</Strong></Text>
-      {view.scenarioText ? <Text>{`Looks like: ${view.scenarioText}`}</Text> : null}
-      <Text>{view.reviewText ? `${view.confidenceText}. Reviewed ${fmt(view.reviewText)}.` : `${view.confidenceText}, ${fmt(view.checkedText)}`}</Text>
+      <SectionMessage appearance={view.appearance} title={view.headline}>
+        <Text>
+          {[
+            view.summary,
+            view.reviewText ? `Reviewed ${fmt(view.reviewText)}. ${view.confidenceText}.` : `${view.confidenceText}, checked ${fmt(view.checkedText)}.`,
+          ].filter(Boolean).join(" ")}
+        </Text>
+      </SectionMessage>
+
+      <Stack space="space.100">
+        <Inline space="space.100" shouldWrap>
+          {view.actions.map((a) => (
+            <Button key={a.verdict} appearance={a.primary ? "primary" : "default"} isDisabled={busy !== null} onClick={() => void review(a.verdict)}>
+              {busy === a.verdict ? "Saving…" : a.label}
+            </Button>
+          ))}
+        </Inline>
+        <Text>Updates the ticket and the employee's page, and records your name.</Text>
+        {reviewError ? <SectionMessage appearance="error"><Text>{reviewError}</Text></SectionMessage> : null}
+      </Stack>
 
       {view.reasons.length ? (
         <Box>
           <Heading as="h4">Why</Heading>
-          <Stack space="space.050">{view.reasons.map((r) => <Text key={r}>{`• ${r}`}</Text>)}</Stack>
-        </Box>
-      ) : null}
-
-      {view.campaign ? (
-        <Box>
-          <Heading as="h4">{`Campaign: ${view.campaign.reports} report${view.campaign.reports === 1 ? "" : "s"} of the same email`}</Heading>
-          <Stack space="space.050">
-            <Text>{`Tickets: ${view.campaign.tickets.join(", ")}`}</Text>
-            {view.campaign.firstSeen ? <Text>{`First seen ${fmt(view.campaign.firstSeen)}, latest ${fmt(view.campaign.lastSeen)}`}</Text> : null}
-            {view.campaign.indicators.map((g) => (
-              <Text key={g.label}>{`${g.label}: ${g.values.join(", ")}`}</Text>
-            ))}
-            {view.campaign.note ? <Text>{view.campaign.note}</Text> : null}
-          </Stack>
+          <List type="unordered">{view.reasons.map((r) => <ListItem key={r}>{r}</ListItem>)}</List>
         </Box>
       ) : null}
 
       <Box>
         <Heading as="h4">Next steps</Heading>
-        <Stack space="space.050">{view.nextSteps.map((s) => <Text key={s}>{`• ${s}`}</Text>)}</Stack>
+        <List type="ordered">{view.nextSteps.map((s) => <ListItem key={s}>{s}</ListItem>)}</List>
       </Box>
-      <Box>
-        <Heading as="h4">{view.reviewText ? "Change the verdict" : "Review the verdict"}</Heading>
-        <Stack space="space.100">
-          <Inline space="space.100" shouldWrap>
-            {view.actions.map((a) => (
-              <Button
-                key={a.verdict}
-                appearance={a.label.startsWith("Confirm") ? "primary" : "default"}
-                isDisabled={busy !== null}
-                onClick={() => void review(a.verdict)}
-              >
-                {busy === a.verdict ? "Saving…" : a.label}
-              </Button>
-            ))}
-          </Inline>
-          <Text>Updates the labels, the reporter's portal panel and the campaign, and adds an internal comment naming you.</Text>
-          {reviewError ? <SectionMessage appearance="error"><Text>{reviewError}</Text></SectionMessage> : null}
-        </Stack>
-      </Box>
-      <Text>Indicators are defanged ([.] and hxxp) so they can't be clicked by accident.</Text>
+
+      {c ? (
+        <Box>
+          <Heading as="h4">{`Campaign: ${c.reports} report${c.reports === 1 ? "" : "s"} of the same email`}</Heading>
+          <DynamicTable
+            rows={campaignRows.map((r) => ({
+              key: r.key,
+              cells: [
+                { key: "label", content: <Text><Strong>{r.label}</Strong></Text> },
+                { key: "value", content: r.content },
+              ],
+            }))}
+          />
+          {c.note ? <Text>{c.note}</Text> : null}
+        </Box>
+      ) : null}
+      <Text>Comments on this ticket keep the full audit trail. Indicators are defanged ([.] and hxxp) so they can't be clicked by accident.</Text>
     </Stack>
   );
 }

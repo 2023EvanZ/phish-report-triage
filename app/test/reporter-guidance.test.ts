@@ -20,12 +20,12 @@ test("clicking alone is never described as being hacked", () => {
 test("no guidance or comment text asks for a password or code", () => {
   for (const { value } of INTERACTIONS) {
     const g = guidanceFor(value);
-    for (const s of [...g.steps, g.commentText ?? ""]) {
+    for (const s of [...g.steps, g.note ?? "", g.commentText ?? ""]) {
       assert.doesNotMatch(s, /(enter|type|paste|share|give|send) (us |the help desk )?your (password|code)/i);
       assert.doesNotMatch(s, /password:\s*\[/i);
     }
   }
-  assert.ok(guidanceFor("entered").steps.some((s) => /Never put a password or code in a comment/.test(s)));
+  for (const v of ["entered", "replied"] as const) assert.match(guidanceFor(v).note ?? "", /Never put a password or code in a comment/);
 });
 
 test("a password change goes through the real site, never the email's link", () => {

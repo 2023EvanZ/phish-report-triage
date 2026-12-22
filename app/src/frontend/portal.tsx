@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import ForgeReconciler, { Box, Heading, RadioGroup, SectionMessage, Spinner, Stack, Strong, Text } from "@forge/react";
+import ForgeReconciler, { Box, Heading, List, ListItem, RadioGroup, SectionMessage, Spinner, Stack, Strong, Text } from "@forge/react";
 import { invoke } from "@forge/bridge";
 import type { PortalView } from "../portal-view";
 import { guidanceFor, INTERACTIONS, isInteraction, NOT_SENT_NOTE, type Interaction } from "../reporter-guidance";
@@ -23,9 +23,12 @@ function AlreadyDid() {
         {g ? (
           <SectionMessage appearance={g.urgent ? "error" : choice === "nothing" ? "success" : "information"} title={g.urgent ? "Act now" : "What to do"}>
             <Stack space="space.100">
-              {g.steps.map((s) => (
-                <Text key={s}>{s}</Text>
-              ))}
+              {g.steps.length > 1 ? (
+                <List type="ordered">{g.steps.map((s) => <ListItem key={s}>{s}</ListItem>)}</List>
+              ) : (
+                <Text>{g.steps[0]}</Text>
+              )}
+              {g.note ? <Text>{g.note}</Text> : null}
               {g.commentText ? (
                 <>
                   <Text><Strong>Paste this into a comment on this request</Strong> and fill in the brackets:</Text>

@@ -19,6 +19,8 @@ export interface Guidance {
   /** Act now, and tell the help desk straight away. */
   urgent: boolean;
   steps: string[];
+  /** A safety reminder shown after the steps. */
+  note?: string;
   /** A sentence to paste into a comment; absent when there's nothing to report. */
   commentText?: string;
 }
@@ -43,8 +45,8 @@ const GUIDANCE: Record<Interaction, Guidance> = {
     steps: [
       "Change that password now, on the real website or app: type its address yourself rather than using the email's link. If you use the same password anywhere else, change it there too.",
       "Tell the help desk right away in a comment on this request: they may need to sign you out everywhere.",
-      NEVER_SHARE,
     ],
+    note: NEVER_SHARE,
     commentText: "I entered my password (or a code) on the page this email linked to, at about [time]. I have / haven't changed it since.",
   },
   opened: {
@@ -60,8 +62,8 @@ const GUIDANCE: Record<Interaction, Guidance> = {
     steps: [
       "Don't reply again or call back. If you sent money or payment details, contact your bank as well.",
       "Tell the help desk in a comment on this request what you sent or said.",
-      NEVER_SHARE,
     ],
+    note: NEVER_SHARE,
     commentText: "I replied to this email (or called the number in it) at about [time]. I shared: [what you sent or said, but never a password or code].",
   },
 };

@@ -114,7 +114,12 @@ test("the campaign verdict is recomputed from its reports", async () => {
 });
 
 test("the panel offers confirm-or-change before review, and change only after", () => {
-  assert.deepEqual(reviewActions("suspicious", false).map((a) => a.label), ["Change to phishing", "Confirm: needs more checking", "Change to safe"]);
+  assert.deepEqual(reviewActions("suspicious", false).map((a) => a.label), ["Mark phishing", "Investigate", "Mark safe"]);
+  assert.deepEqual(reviewActions("phishing", false).map((a) => a.label), ["Confirm phishing", "Investigate", "Mark safe"]);
+  assert.deepEqual(reviewActions("safe", false).map((a) => a.label), ["Mark phishing", "Investigate", "Confirm safe"]);
+  // Exactly one primary button before review, matching the check; none after.
+  assert.deepEqual(reviewActions("suspicious", false).filter((a) => a.primary).map((a) => a.verdict), ["suspicious"]);
+  assert.equal(reviewActions("safe", true).some((a) => a.primary), false);
   assert.deepEqual(reviewActions("safe", true).map((a) => a.verdict), ["phishing", "suspicious"]);
   const v = analystView({ found: true, value: { ticket: "SEC-1", verdict: "safe", confidence: 0.9, reasons: [], checkedBy: "rules", triagedAt: "t", review: { automaticVerdict: "phishing", at: "r" }, scenarios: [], nextSteps: ["Confirm"], campaign: null } }, null, { inScope: true });
   assert.equal(v.headline, "The help desk checked this report: not phishing");

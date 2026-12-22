@@ -17,10 +17,10 @@ const camp = (over: Partial<CampaignSummary> = {}): { found: true; value: Campai
 });
 const MISSING = { found: false as const, message: "No triage found" };
 
-test("phishing: red lozenge, reasons, campaign with non-empty indicator groups, next steps", () => {
+test("phishing: red banner, reasons, campaign with non-empty indicator groups, next steps", () => {
   const v = analystView(tri(), camp(), { inScope: true });
   assert.equal(v.state, "triaged");
-  assert.equal(v.appearance, "removed");
+  assert.equal(v.appearance, "error");
   assert.match(v.confidenceText!, /Heuristic confidence 90%/);
   assert.deepEqual(v.campaign?.indicators.map((g) => g.label), ["Senders", "Link sites", "Subjects"]);
   assert.ok(v.nextSteps.some((s) => s.includes("Block")));
@@ -47,7 +47,15 @@ test("safe and suspicious get their own wording and steps", () => {
   const safe = analystView(tri({ verdict: "safe", confidence: 0.8, nextSteps: ["Confirm with a quick look"] }), null, { inScope: true });
   assert.equal(safe.appearance, "success");
   assert.ok(safe.nextSteps[0].startsWith("Confirm"));
-  assert.equal(analystView(tri({ verdict: "suspicious" }), null, { inScope: true }).appearance, "moved");
+  assert.equal(analystView(tri({ verdict: "suspicious" }), null, { inScope: true }).appearance, "warning");
+});
+
+test("the banner names the verdict and the kind of scam", () => {
+  const v = analystView(tri({ scenarios: ["Password or code theft"] }), null, { inScope: true });
+  assert.equal(v.headline, "Phishing: password or code theft");
+  assert.equal(v.summary, "The automatic check rated this report phishing.");
+  assert.equal(analystView(tri(), null, { inScope: true }).headline, "Phishing");
+  assert.equal(analystView(tri({ verdict: "safe" }), null, { inScope: true }).headline, "No strong warning signs");
 });
 
 test("long campaigns are capped with a note", () => {

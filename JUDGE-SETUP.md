@@ -33,9 +33,9 @@ Open the customer portal, choose **Report a suspicious email**, and paste sample
 Within about a minute:
 - **On the portal:** a red "very likely phishing" panel appears, and a plain-language reply explains what to do. Under the panel, choose **I entered a password or code** to see the advice and the comment text a reporter would paste.
 - **In the agent view:** open the **Phish check** panel on the ticket (click the blue envelope icon with a red check mark in the row under the ticket title, or look behind the **…** at the end of that row; the panel opens further down the ticket). It shows the verdict, the reasons, the campaign with its defanged indicators, and next steps. An internal comment keeps the same verdict as an audit trail. The ticket gets the `phish-triage-phishing` label and High priority; the app only ever raises priority, never lowers it.
-- **Review it:** at the bottom of the panel, click **Change to safe** (or **Confirm: phishing**). The label changes, an internal comment names you, and the reporter's portal panel now says the help desk checked the email. Only people who can edit the ticket can do this.
+- **Review it:** under the coloured banner at the top of the panel, click **Mark safe** (or **Confirm phishing**). The label changes, an internal comment names you, and the reporter's portal panel now says the help desk checked the email. Only people who can edit the ticket can do this.
 
-- **Review queue:** open **Apps → Phish review queue** in Jira. Your report is listed until someone reviews it; after you click **Confirm: phishing** in the panel and refresh, it drops off. Each row says what kind of scam it looks like (for sample A, "Password or code theft"), and the panel's next steps match it.
+- **Review queue:** open **Apps → Phish review queue** in Jira. Your report is listed until someone reviews it; after you click **Confirm phishing** in the panel and refresh, it drops off. Each row says what kind of scam it looks like (for sample A, "Password or code theft"), and the panel's next steps match it.
 
 ## 5. Report it again
 
