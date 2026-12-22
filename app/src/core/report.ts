@@ -57,7 +57,10 @@ const MAILBOX_RE = /^\s*(?:"?([^"<]*?)"?\s*)?<\s*([^<>\s]+@[^<>\s]+)\s*>\s*$|^\s
 
 export function parseMailbox(raw: string | undefined): Mailbox | null {
   if (!raw) return null;
-  const m = raw.trim().match(MAILBOX_RE);
+  // "<<a@b>>": brackets the paste kept plus the ones added back for a mailto link.
+  const clean = raw.trim().replace(/<\s*<([^<>]*)>\s*>/g, "<$1>");
+  // '"Name" a@b.example': some editors drop the angle brackets. The last address is the real one.
+  const m = clean.match(MAILBOX_RE) ?? clean.replace(/\s([^\s<>"]+@[^\s<>"]+)$/, " <$1>").match(MAILBOX_RE);
   if (!m) return null;
   const address = (m[2] ?? m[3] ?? "").toLowerCase().replace(/^mailto:/, "");
   const at = address.lastIndexOf("@");
@@ -112,7 +115,26 @@ const ANGLE_LINK_RE = /([^\n<>]{1,80}?)\s*<(https?:\/\/[^\s>]+)>/gi;
 
 const stripTags = (s: string) => s.replace(/<[^>]+>/g, " ").replace(/&nbsp;/gi, " ").replace(/&amp;/gi, "&").replace(/\s+/g, " ").trim();
 
-export function extractLinks(text: string): LinkDescriptor[] {
+// Jira turns bare hostnames in pasted text into links, including the ones in mail-server
+// headers ("mx.example.com", "smtp.mailfrom=evil.example"). Those aren't links in the email.
+// Only links whose text is the address itself are dropped, and only on these header lines (or
+// when the host can't be real), so an attacker can't hide a labelled link behind "Received:".
+const SERVER_HEADER_RE = /^\s*(authentication-results|arc-[a-z-]+|received(-spf)?|return-path|dkim-signature|message-id)\s*:/i;
+const AUTOLINK_RE = /\[([^\]]{1,200})\]\(https?:\/\/([^\s)]+?)\/?\)/gi;
+
+function dropHeaderAutolinks(text: string): string {
+  return text
+    .split("\n")
+    .map((line) => {
+      const header = SERVER_HEADER_RE.test(line);
+      return line.replace(AUTOLINK_RE, (whole, label: string, target: string) =>
+        label.trim().toLowerCase() === target.toLowerCase() && (header || /^[^/?#]*=/.test(target)) ? label : whole);
+    })
+    .join("\n");
+}
+
+export function extractLinks(raw: string): LinkDescriptor[] {
+  const text = dropHeaderAutolinks(raw);
   const out: LinkDescriptor[] = [];
   const seen = new Set<string>();
   const add = (href: string, label: string) => {

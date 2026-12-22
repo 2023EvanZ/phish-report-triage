@@ -43,7 +43,10 @@ export function indicators(keys: string[]): Indicators {
     const v = k.slice(i + 1);
     if (kind === "from") out.senders.push(defangAddress(v));
     else if (kind === "domain") out.senderDomains.push(defangHost(v));
-    else if (kind === "site") out.linkSites.push(defangHost(v));
+    else if (kind === "site") {
+      // Campaigns saved before header autolinks were ignored can hold "mailfrom=evil.example".
+      if (!v.includes("=")) out.linkSites.push(defangHost(v));
+    }
     else if (kind === "url") out.shortLinks.push(defang(`https://${v}`));
     else if (kind === "subject") out.subjects.push(v);
   }

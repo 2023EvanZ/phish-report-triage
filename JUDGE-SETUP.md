@@ -20,16 +20,23 @@ To go straight to the app's settings page, replace `YOUR-SITE` in this address w
 https://YOUR-SITE.atlassian.net/jira/settings/apps/bbf70d86-1695-4a38-b754-2d459f5c7089/710bb705-b04a-45ec-b8d4-3af05dd0b6a5
 ```
 
-Or, from Jira, open **Jira settings (gear) → Apps → Phish Report Triage** in the sidebar. Enter your organization's email domain (for the samples, use `acme.com`) and save.
+Or get there from Jira:
 
-With a domain set, the check counts mail from it as internal and flags lookalikes such as `acme-c0rp.com`. The same page has toggles for the reporter reply and for closing duplicates, and an optional list of projects to check. Settings take effect for the next report, with no redeploy.
+1. Click the **gear icon at the top right** of Jira, between the **?** and your profile picture.
+2. Under **Jira admin settings**, choose **Marketplace apps** (called **Apps** on some sites). If you don't see that section, your account isn't a Jira admin.
+3. Jira may show a page titled **App management has moved to Administration**. Stay on it: **don't click Take me there**. That opens the app's details in Atlassian Administration, which doesn't have these settings.
+4. In that page's left sidebar, under **Apps**, choose **Phish Report Triage**. If you can't see the sidebar, click the button at the top left to expand it.
+
+Under **Your organization's email domains**, enter your domain (for the samples, use `acme.com`) and click **Save**.
+
+Enter only domains your organization really owns; separate several with commas. The app trusts mail from them and flags imitations on its own, such as `acme-c0rp.com` (with a zero), so **don't add lookalikes here**. The same page has toggles for the reporter reply and for closing duplicates, and an optional list of projects to check. Settings take effect for the next report, with no redeploy.
 
 ## 3. Add a "Report a suspicious email" request type
 
 The app only handles requests whose request type looks like a phishing report. Every other request in the same help desk is left alone.
 
-1. Open a service project. If you don't have one, create one from the **IT service management** template.
-2. Go to **Project settings → Request types → Create request type**.
+1. Open a service project (newer Jira sites list these under **Spaces** in the left sidebar). If you don't have one, create one from the **IT service management** template.
+2. Go to **Project settings** (or **Space settings**) **→ Request types → Create request type**.
 3. Name it **Report a suspicious email**. Any name containing "phishing", "suspicious email", "suspicious message", "report an email" or "spam" also works.
 4. Make sure the form has a **Description** field, where the reporter pastes the email. A blank request type only has Summary: in the request form editor, search the field list for **Description**, drag it under Summary and save.
 5. Add the request type to a portal group so customers can see it.
@@ -69,7 +76,7 @@ In Rovo chat, open **Agents → Phish Triage Analyst** and ask:
 Answers only include tickets you can open. If a campaign also includes tickets you can't open, its shared indicators, dates and severity are withheld rather than leaked.
 
 To use the same tools from an MCP client:
-1. An org admin may need to allow the app's tools for external MCP clients in Atlassian Administration (**Connected apps → Phish Report Triage**; the MCP feature is in preview, and the toggle wasn't offered on our test site's development install).
+1. An org admin has to allow the app's tools for external MCP clients. In [Atlassian Administration](https://admin.atlassian.com), open **Connected apps → phish-report-triage**, scroll to **Tools** and click **Enable tools**. The MCP feature is in preview, so this may not be offered on every site.
 2. Run:
 
    ```bash

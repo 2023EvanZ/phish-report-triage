@@ -16,6 +16,14 @@ function walk(node: AdfNode, out: string[]): void {
   if (node.type === "text" && typeof node.text === "string") {
     const link = node.marks?.find((m) => m.type === "link");
     const href = typeof link?.attrs?.href === "string" ? link.attrs.href : null;
+    // Jira's editor turns 'From: "Name" <a@b.example>' into a mailto link and drops the angle
+    // brackets. Put them back, or the sender can't be read and no sender check runs.
+    const mail = href?.match(/^mailto:([^?\s]+@[^?\s]+)/i)?.[1];
+    if (mail) {
+      const label = node.text.trim().replace(/^<|>$/g, "");
+      out.push(label.toLowerCase() === mail.toLowerCase() ? `<${mail}>` : `${node.text} <${mail}>`);
+      return;
+    }
     out.push(href && href !== node.text ? `[${node.text.replace(/[[\]]/g, "")}](${href})` : node.text);
     return;
   }

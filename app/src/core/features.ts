@@ -152,11 +152,18 @@ function orgTokens(orgDomains: string[]): string[] {
   return orgDomains.map((d) => d.toLowerCase().split(".")[0]).filter((t) => t.length >= 4);
 }
 
-/** A host that carries the org's name but isn't one of its domains (acme-helpdesk.net). */
+/** The name with look-alike characters read as the letters they imitate: c0rp -> corp, acrne -> acme. */
+function lookalikeReadings(s: string): string[] {
+  const swap = (x: string) => x.replace(/0/g, "o").replace(/3/g, "e").replace(/5/g, "s").replace(/vv/g, "w");
+  const digits = [swap(s).replace(/1/g, "l"), swap(s).replace(/1/g, "i")]; // 1 stands in for either letter
+  return [s, ...digits, ...digits.map((x) => x.replace(/rn/g, "m"))];
+}
+
+/** A host that carries the org's name, or an imitation of it, but isn't one of its domains (acme-helpdesk.net, acme-c0rp.com). */
 function looksLikeOrg(host: string, orgDomains: string[]): boolean {
   if (!host || isOrgHost(host, orgDomains)) return false;
-  const reg = registrableDomain(host);
-  return orgTokens(orgDomains).some((t) => reg.includes(t));
+  const readings = lookalikeReadings(registrableDomain(host));
+  return orgTokens(orgDomains).some((t) => readings.some((r) => r.includes(t)));
 }
 
 function isOrgHost(host: string, orgDomains: string[]): boolean {

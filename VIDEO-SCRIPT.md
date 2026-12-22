@@ -5,7 +5,7 @@ The video must be public on YouTube. Record at 1080p with browser zoom around 12
 ## Before recording
 
 - **Production build installed** on a clean site. This doubles as the install-link test.
-- **Settings:** in Jira settings → Apps → Phish Report Triage, save the domain `acme.com`. This is off camera.
+- **Settings:** in the gear icon → Marketplace apps → Phish Report Triage, save the domain `acme.com`. This is off camera.
 - **Service project** with the **Report a suspicious email** request type (JUDGE-SETUP.md step 3).
 - **Two customer accounts**, or one customer and one agent, in separate browser profiles.
 - **Staged earlier, so the queue isn't empty:** one report of sample C (the AI-instruction lure) and one of the payment-fraud email below. Leave both unreviewed.

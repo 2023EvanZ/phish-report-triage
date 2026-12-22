@@ -21,7 +21,7 @@ Built for [Codegeist 2026](https://codegeist2026.devpost.com/), in the Apps for 
 | **Employee** (portal customer) | A **Phish check** panel on their request: "This email is very likely phishing: delete it, don't click". It also says when others reported the same email. A plain-language reply on the request says the same. Below it, **"Did you already do anything with the email?"**: picking "I entered a password" or "I opened an attachment" shows what to do now and a sentence to paste into a comment for the help desk. The choice isn't stored or sent, and the panel says so. |
 | **Agent** | A **Phish check** issue panel with the verdict, reasons, the campaign's tickets and defanged indicators, and next steps. Buttons confirm or change the verdict: labels, priority (raise only), the reporter's panel and the campaign verdict follow, and an internal comment names who did it. An internal comment keeps the same verdict and the full evidence (sender, reply-to, authentication, links, attachments) as an audit trail. Labels `phish-triage-phishing\|suspicious\|safe`; priority raised to High or Medium, never lowered. |
 | **Analyst on shift** | A **Phish review queue** page (Apps menu): open flagged reports no one has reviewed, phishing first and then the longest waiting, with the scam type and main warning sign. Reports missing the email are listed separately. The list comes from a Jira search run as the viewer, so it only shows tickets they can open. |
-| **Jira admin** | A settings page (Jira settings → Apps → Phish Report Triage) for the organization's email domains, which projects to check, the reporter reply and duplicate auto-close. Stored per site; no redeploy. |
+| **Jira admin** | A settings page (gear icon → Marketplace apps → Phish Report Triage in the left sidebar) for the organization's email domains, which projects to check, the reporter reply and duplicate auto-close. Stored per site; no redeploy. |
 | **Repeat reports** | Linked as duplicates to the campaign's first ticket, which gets a running count. Auto-resolving duplicates is optional. |
 | **Analyst in Rovo** | The **Phish Triage Analyst** agent answers questions on campaigns and on any ticket's triage, filtered to tickets the asker can open. A campaign that also includes tickets the asker can't open withholds its indicators, dates and severity. **Check this email:** paste a suspicious email into the chat and get a rules verdict, reasons, defanged evidence and next steps, with nothing stored and no ticket raised. |
 | **Analyst in an MCP client** | The same four tools through `rovo:mcp`, for example from Claude Code. |
@@ -120,7 +120,7 @@ forge install --site your-site.atlassian.net --product jira
 
 Then follow [JUDGE-SETUP.md](JUDGE-SETUP.md) from step 2.
 
-Settings are on the app's admin page (Jira settings → Apps → Phish Report Triage). The environment variables below are developer defaults that the admin page overrides:
+Settings are on the app's admin page: gear icon → **Marketplace apps** → **Phish Report Triage** in the left sidebar. Jira may say app management has moved to Administration; don't follow that link, because the settings aren't there. Expand the sidebar if it's collapsed. The environment variables below are developer defaults that the admin page overrides:
 
 | Variable | Effect |
 |---|---|
